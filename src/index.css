@@ -216,16 +216,16 @@ h1 { margin: 0; color: #1e2a24; font-size: 25px; font-weight: 650; letter-spacin
 .overview-secondary-grid { grid-template-columns: minmax(0, 1.45fr) minmax(0, .95fr); }
 .overview-primary-grid > *, .overview-secondary-grid > * { min-width: 0; }
 .overview-section-card { min-width: 0; }
-.overview-chart { margin: 16px 0 0; }
-.overview-chart__plot-row { display: grid; grid-template-columns: 42px minmax(0, 1fr); height: 205px; }
+.overview-chart { min-width: 0; margin: 16px 0 0; }
+.overview-chart__plot-row { display: grid; grid-template-columns: 42px minmax(0, 1fr); height: 240px; }
 .overview-chart__axis { display: flex; flex-direction: column; justify-content: space-between; padding: 8px 7px 6px 0; color: var(--fg-text-muted); font-size: 10px; text-align: right; }
-.overview-chart__svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.overview-chart__svg { display: block; width: 100%; height: 240px; min-width: 0; overflow: hidden; }
 .overview-chart__gridline { stroke: #e9efeb; stroke-width: .45; vector-effect: non-scaling-stroke; }
 .overview-chart__bar { cursor: help; outline: none; }
 .overview-chart__bar:focus-visible { stroke: #17211d; stroke-width: 1; vector-effect: non-scaling-stroke; }
-.overview-chart__labels { display: grid; gap: 2px; margin: 7px 0 0 42px; color: var(--fg-text-muted); font-size: 10px; line-height: 1.25; text-align: center; }
+.overview-chart__labels { display: grid; gap: 2px; margin: 8px 0 0 42px; color: var(--fg-text-muted); font-size: 10px; line-height: 1.25; text-align: center; }
 .overview-chart__labels span { min-width: 0; overflow-wrap: anywhere; }
-.overview-chart__legend { display: flex; flex-wrap: wrap; gap: 12px 18px; margin-top: 17px; color: var(--fg-text-secondary); font-size: 11px; }
+.overview-chart__legend { display: flex; flex-wrap: wrap; gap: 12px 18px; margin-top: 16px; color: var(--fg-text-secondary); font-size: 11px; }
 .overview-chart__legend span { display: inline-flex; align-items: center; gap: 7px; }
 .overview-chart__legend i { width: 8px; height: 8px; flex: 0 0 auto; border-radius: 2px; }
 .overview-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; clip-path: inset(50%); }
@@ -244,13 +244,19 @@ h1 { margin: 0; color: #1e2a24; font-size: 25px; font-weight: 650; letter-spacin
 .overview-view-all { display: inline-flex; align-items: center; gap: 6px; margin-top: 2px; color: var(--fg-brand-hover); font-size: 11px; font-weight: 650; text-decoration: none; }
 .overview-view-all:hover { text-decoration: underline; }
 .overview-workflows__table-wrap { width: 100%; overflow-x: auto; }
-.overview-workflows__table { width: 100%; min-width: 590px; border-collapse: collapse; text-align: left; }
+.overview-workflows__table { width: 100%; table-layout: fixed; border-collapse: collapse; text-align: left; }
+.overview-workflows__table th:nth-child(1) { width: 34%; }
+.overview-workflows__table th:nth-child(2) { width: 14%; }
+.overview-workflows__table th:nth-child(3) { width: 16%; }
+.overview-workflows__table th:nth-child(4) { width: 14%; }
+.overview-workflows__table th:nth-child(5) { width: 22%; }
 .overview-workflows__table thead { color: var(--fg-text-muted); font-size: 10px; font-weight: 600; }
-.overview-workflows__table th, .overview-workflows__table td { border-bottom: 1px solid var(--fg-border); padding: 11px 8px; font-size: 11px; white-space: nowrap; }
+.overview-workflows__table th, .overview-workflows__table td { border-bottom: 1px solid var(--fg-border); padding: 11px 6px; font-size: 11px; }
 .overview-workflows__table th:first-child, .overview-workflows__table td:first-child { padding-left: 0; }
 .overview-workflows__table tbody th { color: #34423b; font-weight: 600; text-align: left; }
 .overview-workflows__table tbody td { color: var(--fg-text-secondary); }
-.overview-workflows__name { display: block; max-width: 230px; overflow: hidden; text-overflow: ellipsis; }
+.overview-workflows__table .ui-badge { white-space: nowrap; overflow-wrap: normal; }
+.overview-workflows__name { display: block; max-width: 100%; overflow-wrap: anywhere; }
 .overview-workflows__mobile-list { display: none; }
 .overview-activity-list { display: grid; margin: 0; padding: 0; list-style: none; }
 .overview-activity { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: start; gap: 9px; border-bottom: 1px solid var(--fg-border); padding: 12px 0; }
@@ -295,7 +301,8 @@ h1 { margin: 0; color: #1e2a24; font-size: 25px; font-weight: 650; letter-spacin
   .overview-metric__icon { width: 26px; height: 26px; }
   .overview-metric__value { font-size: 24px; }
   .overview-metric__description, .overview-metric__comparison { font-size: 9px; }
-  .overview-chart__plot-row { grid-template-columns: 34px minmax(0, 1fr); height: 190px; }
+  .overview-chart__plot-row { grid-template-columns: 34px minmax(0, 1fr); height: 210px; }
+  .overview-chart__svg { height: 210px; }
   .overview-chart__axis { font-size: 9px; }
   .overview-chart__labels { margin-left: 34px; font-size: 9px; }
   .overview-chart__legend { gap: 9px 12px; font-size: 10px; }

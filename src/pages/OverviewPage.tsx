@@ -40,7 +40,7 @@ export function OverviewPage() {
       <section className="overview-metrics" aria-label={`Key metrics for ${data.label}`}>
         <MetricCard title="Total executions" value={numberFormat.format(data.executions)} icon={<Layers3 size={17} />} description="Workflow runs in this period" comparison={data.executionComparison} trend={data.executionTrend} accent="brand" />
         <MetricCard title="Success rate" value={`${successRate}%`} icon={<CircleCheck size={17} />} description={`${numberFormat.format(data.successful)} successful executions`} comparison={data.successComparison} trend={data.successTrend} accent="success" />
-        <MetricCard title="Needs review" value={numberFormat.format(data.pendingReview)} icon={<AlertTriangle size={17} />} description="Open exceptions from this period" comparison={data.reviewComparison} trend={data.reviewTrend} accent="warning" />
+        <MetricCard title="Needs review" value={numberFormat.format(data.pendingReview)} icon={<AlertTriangle size={17} />} description="Open exceptions awaiting review" comparison={data.reviewComparison} trend={data.reviewTrend} accent="warning" />
         <MetricCard title="Failed executions" value={numberFormat.format(data.failed)} icon={<CircleX size={17} />} description="Unsuccessful runs; excludes review items" comparison={data.failureComparison} trend={data.failureTrend} accent="error" />
       </section>
 
