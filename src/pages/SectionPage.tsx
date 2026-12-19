@@ -1,15 +1,14 @@
 type SectionPageProps = { title: string }
 
+import { Inbox } from 'lucide-react'
+import { EmptyState, PageHeader } from '../components/ui'
+
 export function SectionPage({ title }: SectionPageProps) {
   return (
     <section className="page-section">
-      <div className="page-heading">
-        <div><p className="eyebrow">WORKSPACE</p><h1>{title}</h1></div>
-      </div>
-      <div className="empty-state">
-        <div className="empty-state-mark"><span /></div>
-        <h2>{title} workspace</h2>
-        <p>This area is ready for the next stage of FlowGuard.</p>
+      <PageHeader title={title} breadcrumbs={[{ label: 'Workspace', href: '/' }, { label: title }]} />
+      <div className="ui-card" style={{ marginTop: 27 }}>
+        <EmptyState icon={<Inbox size={20} />} title={`${title} workspace`} description="This area is ready for the next stage of FlowGuard." />
       </div>
     </section>
   )
