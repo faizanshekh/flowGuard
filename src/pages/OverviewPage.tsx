@@ -20,7 +20,7 @@ export function OverviewPage() {
     <div className="overview-page">
       <PageHeader
         title="Overview"
-        description="Monitor your AI workflows, execution health and exceptions."
+        description="See how your AI workflows are doing and what needs attention."
         breadcrumbs={[{ label: 'Workspace', href: '/' }, { label: 'Overview' }]}
         actions={<Select
           aria-label="Dashboard date range"
@@ -38,10 +38,10 @@ export function OverviewPage() {
       </div>
 
       <section className="overview-metrics" aria-label={`Key metrics for ${data.label}`}>
-        <MetricCard title="Total executions" value={numberFormat.format(data.executions)} icon={<Layers3 size={17} />} description="Workflow runs in this period" comparison={data.executionComparison} trend={data.executionTrend} accent="brand" />
+        <MetricCard title="Total executions" value={numberFormat.format(data.executions)} icon={<Layers3 size={17} />} description="AI workflow tasks in this period" comparison={data.executionComparison} trend={data.executionTrend} accent="brand" />
         <MetricCard title="Success rate" value={`${successRate}%`} icon={<CircleCheck size={17} />} description={`${numberFormat.format(data.successful)} successful executions`} comparison={data.successComparison} trend={data.successTrend} accent="success" />
         <MetricCard title="Needs review" value={numberFormat.format(data.pendingReview)} icon={<AlertTriangle size={17} />} description="Open exceptions awaiting review" comparison={data.reviewComparison} trend={data.reviewTrend} accent="warning" />
-        <MetricCard title="Failed executions" value={numberFormat.format(data.failed)} icon={<CircleX size={17} />} description="Unsuccessful runs; excludes review items" comparison={data.failureComparison} trend={data.failureTrend} accent="error" />
+        <MetricCard title="Failed executions" value={numberFormat.format(data.failed)} icon={<CircleX size={17} />} description="Tasks the AI could not complete" comparison={data.failureComparison} trend={data.failureTrend} accent="error" />
       </section>
 
       <section className="overview-primary-grid" aria-label="Execution activity and review queue">

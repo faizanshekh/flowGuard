@@ -20,7 +20,7 @@ export function ExceptionFilters({ filters, resultCount, onChange, onClear }: Ex
   return <section className="exception-filters ui-card" aria-label="Search and filter exceptions">
     <div className="exception-filters__heading"><div><SlidersHorizontal size={16} /><h2>Search and filter</h2></div><span>{resultCount} matching {resultCount === 1 ? 'exception' : 'exceptions'}</span></div>
     <div className="exception-filters__controls">
-      <Input label="Search exceptions" aria-label="Search exceptions" placeholder="Search title, ID, workflow or description" value={filters.search} onChange={(event) => update('search', event.target.value)} className="exception-filters__search-control" />
+      <Input label="Search exceptions" aria-label="Search exceptions" placeholder="Search title, ID, workflow or details" value={filters.search} onChange={(event) => update('search', event.target.value)} className="exception-filters__search-control" />
       <Select label="Status" options={statusOptions} value={filters.status} onChange={(event) => update('status', event.target.value as ExceptionFiltersState['status'])} />
       <Select label="Severity" options={severityOptions} value={filters.severity} onChange={(event) => update('severity', event.target.value as ExceptionFiltersState['severity'])} />
       <Select label="Workflow" options={[{ value: 'All', label: 'All workflows' }, ...exceptionWorkflows]} value={filters.workflow} onChange={(event) => update('workflow', event.target.value as ExceptionFiltersState['workflow'])} />

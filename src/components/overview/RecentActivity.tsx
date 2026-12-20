@@ -15,7 +15,7 @@ const activityAppearance: Record<ActivityKind, { label: string; className: strin
 
 export function RecentActivity({ items }: RecentActivityProps) {
   return (
-    <Card title="Recent activity" description="A chronological view of workflow outcomes." className="overview-section-card">
+    <Card title="Recent activity" description="The latest updates from your AI workflows." className="overview-section-card">
       <ol className="overview-activity-list">
         {items.map((item) => {
           const appearance = activityAppearance[item.kind]

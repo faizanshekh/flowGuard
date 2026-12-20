@@ -17,14 +17,14 @@ export function ExceptionDetailsPage() {
 
   return <section className="exception-detail-page">
     <PageHeader title={record.title} description={`Exception ${record.id}`} breadcrumbs={[{ label: 'Workspace', href: '/' }, { label: 'Exceptions', href: '/exceptions' }, { label: record.id }]} actions={<Link className="ui-button ui-button--outline" to="/exceptions"><ArrowLeft size={15} /> Back to Exceptions</Link>} />
-    <Card title="Exception details" description="Context for this exception in the mock workspace." className="exception-detail-card">
+    <Card title="Problem details" description="What happened and which workflow it affected. This is sample data." className="exception-detail-card">
       <div className="exception-detail__badges"><Badge variant={severityVariant[record.severity]}>{record.severity === 'Critical' ? 'Critical • Urgent' : record.severity}</Badge><Badge variant={statusVariant[record.status]}>{record.status}</Badge></div>
       <dl className="exception-detail__grid">
         <div><dt><Workflow size={15} />Workflow</dt><dd>{record.workflowName}</dd></div>
         <div><dt>Assigned reviewer</dt><dd>{record.assignedReviewer ?? 'Unassigned'}</dd></div>
         <div><dt><Clock3 size={15} />Detected</dt><dd><time dateTime={record.detectedAt}>{new Date(record.detectedAt).toLocaleString()}</time></dd></div>
         <div><dt>Execution</dt><dd>{record.executionId}</dd></div>
-        <div><dt>Confidence score</dt><dd>{Math.round(record.confidenceScore * 100)}%</dd></div>
+        <div><dt>AI confidence</dt><dd>{Math.round(record.confidenceScore * 100)}%</dd></div>
       </dl>
       <div className="exception-detail__description"><h2>Description</h2><p>{record.description}</p></div>
       <p className="exception-detail__note">Confidence is contextual information for review; a lower score does not by itself mean the output is incorrect.</p>

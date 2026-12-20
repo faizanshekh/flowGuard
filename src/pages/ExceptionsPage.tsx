@@ -52,7 +52,7 @@ export function ExceptionsPage() {
   const changePageSize = (size: number) => { setPageSize(size); setPage(1) }
 
   return <div className="exceptions-page">
-    <PageHeader title="Exceptions" description="Review and manage exceptions detected across your AI workflows." breadcrumbs={[{ label: 'Workspace', href: '/' }, { label: 'Exceptions' }]} />
+    <PageHeader title="Exceptions" description="Review unusual results and problems found in your AI workflows." breadcrumbs={[{ label: 'Workspace', href: '/' }, { label: 'Exceptions' }]} />
     <p className="exceptions-context"><strong>{exceptionRecords.length} total records</strong><span> · Mock exception data for the current workspace.</span></p>
     <ExceptionSummaryCards records={exceptionRecords} />
     <ExceptionFilters filters={filters} resultCount={filteredRecords.length} onChange={updateFilters} onClear={clearFilters} />
