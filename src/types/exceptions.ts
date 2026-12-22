@@ -15,6 +15,8 @@ export interface ExceptionRecord {
   resolvedAt: string | null
   confidenceScore: number
   executionId: string
+  customerMessage: string
+  aiResponse: string
 }
 
 export type ExceptionSortField = 'detectedAt' | 'severity' | 'status'

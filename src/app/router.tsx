@@ -5,6 +5,7 @@ import { ExceptionsPage } from '../pages/ExceptionsPage'
 import { ExceptionDetailsPage } from '../pages/ExceptionDetailsPage'
 import { SectionPage } from '../pages/SectionPage'
 import { UiPreviewPage } from '../pages/UiPreviewPage'
+import { AuditHistoryPage } from '../pages/AuditHistoryPage'
 
 export const router = createBrowserRouter([
   {
@@ -16,7 +17,7 @@ export const router = createBrowserRouter([
       { path: '/exceptions/:exceptionId', element: <ExceptionDetailsPage /> },
       { path: '/executions', element: <SectionPage title="Executions" /> },
       { path: '/analytics', element: <SectionPage title="Analytics" /> },
-      { path: '/audit-history', element: <SectionPage title="Audit History" /> },
+      { path: '/audit-history', element: <AuditHistoryPage /> },
       { path: '/settings', element: <SectionPage title="Settings" /> },
     ],
   },

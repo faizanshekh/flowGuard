@@ -9,7 +9,7 @@ const workflows: Record<ExceptionWorkflowId, string> = {
 
 const now = Date.now()
 
-const seeds: Omit<ExceptionRecord, 'workflowName' | 'detectedAt' | 'resolvedAt' | 'executionId'>[] = [
+const seeds: Omit<ExceptionRecord, 'workflowName' | 'detectedAt' | 'resolvedAt' | 'executionId' | 'customerMessage' | 'aiResponse'>[] = [
   { id: 'EX-2048', title: 'Refund amount differs from source record', description: 'The requested refund total does not match the amount recorded on the original order.', workflowId: 'refund-handling', severity: 'Critical', status: 'Open', assignedReviewer: null, confidenceScore: 0.62 },
   { id: 'EX-2047', title: 'Invoice total does not match line items', description: 'Extracted invoice total differs from the sum of detected line items.', workflowId: 'invoice-processing', severity: 'High', status: 'In Review', assignedReviewer: 'Avery Chen', confidenceScore: 0.78 },
   { id: 'EX-2046', title: 'Customer identity could not be confirmed', description: 'The customer record matched multiple profiles with similar contact details.', workflowId: 'customer-support', severity: 'High', status: 'Open', assignedReviewer: null, confidenceScore: 0.71 },
@@ -60,6 +60,24 @@ export const exceptionRecords: ExceptionRecord[] = seeds.map((record, index) => 
     detectedAt: detectedAt.toISOString(),
     resolvedAt: resolvedAt?.toISOString() ?? null,
     executionId: `RUN-${(84520 - index * 37).toString()}`,
+    customerMessage: record.id === 'EX-2048'
+      ? 'I received the wrong product. Please refund my payment.'
+      : record.workflowId === 'customer-support'
+        ? 'I need help with an issue on my recent order.'
+        : record.workflowId === 'refund-handling'
+          ? 'Please check the refund for my recent order.'
+          : record.workflowId === 'invoice-processing'
+            ? 'Please check the details in the attached invoice.'
+            : 'Please review how this order should be handled.',
+    aiResponse: record.id === 'EX-2048'
+      ? 'Your refund has been successfully processed.'
+      : record.workflowId === 'customer-support'
+        ? 'Your request has been handled. Please let us know if you need more help.'
+        : record.workflowId === 'refund-handling'
+          ? 'Your refund has been processed.'
+          : record.workflowId === 'invoice-processing'
+            ? 'The invoice has been checked and processed.'
+            : 'The order has been placed in the best matching category.',
   }
 })
 

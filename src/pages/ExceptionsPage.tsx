@@ -5,6 +5,7 @@ import { ExceptionFilters } from '../components/exceptions/ExceptionFilters'
 import { ExceptionSummaryCards } from '../components/exceptions/ExceptionSummaryCards'
 import { ExceptionTable, Pagination } from '../components/exceptions/ExceptionTable'
 import { exceptionRecords } from '../data/exceptions'
+import { useReviews } from '../context/useReviews'
 import type { ExceptionFiltersState, ExceptionRecord, ExceptionSortField, SortDirection } from '../types/exceptions'
 
 const initialFilters: ExceptionFiltersState = { search: '', status: 'All', severity: 'All', workflow: 'All', assignment: 'All' }
@@ -18,6 +19,12 @@ function compareRecords(a: ExceptionRecord, b: ExceptionRecord, field: Exception
 }
 
 export function ExceptionsPage() {
+  const { reviews } = useReviews()
+  const records = useMemo(() => exceptionRecords.map((record) => {
+    const review = reviews[record.id]
+    if (!review) return record
+    return { ...record, status: review.decision === 'Approved' ? 'Resolved' as const : 'Rejected' as const, assignedReviewer: review.reviewerName, resolvedAt: review.reviewedAt }
+  }), [reviews])
   const [filters, setFilters] = useState<ExceptionFiltersState>(initialFilters)
   const [sortField, setSortField] = useState<ExceptionSortField>('detectedAt')
   const [sortDirection, setSortDirection] = useState<SortDirection>('descending')
@@ -26,7 +33,7 @@ export function ExceptionsPage() {
 
   const filteredRecords = useMemo(() => {
     const query = filters.search.trim().toLocaleLowerCase()
-    const matching = exceptionRecords.filter((record) => {
+    const matching = records.filter((record) => {
       const matchesSearch = query === '' || [record.id, record.title, record.description, record.workflowName].some((value) => value.toLocaleLowerCase().includes(query))
       const matchesStatus = filters.status === 'All' || record.status === filters.status
       const matchesSeverity = filters.severity === 'All' || record.severity === filters.severity
@@ -36,7 +43,7 @@ export function ExceptionsPage() {
     })
 
     return matching.sort((a, b) => compareRecords(a, b, sortField) * (sortDirection === 'ascending' ? 1 : -1))
-  }, [filters, sortDirection, sortField])
+  }, [filters, records, sortDirection, sortField])
 
   const pageCount = Math.max(1, Math.ceil(filteredRecords.length / pageSize))
   const currentPage = Math.min(page, pageCount)
@@ -53,8 +60,8 @@ export function ExceptionsPage() {
 
   return <div className="exceptions-page">
     <PageHeader title="Exceptions" description="Review unusual results and problems found in your AI workflows." breadcrumbs={[{ label: 'Workspace', href: '/' }, { label: 'Exceptions' }]} />
-    <p className="exceptions-context"><strong>{exceptionRecords.length} total records</strong><span> · Mock exception data for the current workspace.</span></p>
-    <ExceptionSummaryCards records={exceptionRecords} />
+    <p className="exceptions-context"><strong>{records.length} total records</strong><span> · Sample data for this workspace.</span></p>
+    <ExceptionSummaryCards records={records} />
     <ExceptionFilters filters={filters} resultCount={filteredRecords.length} onChange={updateFilters} onClear={clearFilters} />
     {visibleRecords.length > 0 ? <>
       <ExceptionTable records={visibleRecords} sortField={sortField} sortDirection={sortDirection} onSort={changeSort} />

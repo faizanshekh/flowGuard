@@ -1,33 +1,117 @@
-import { ArrowLeft, Clock3, FileText, Workflow } from 'lucide-react'
+import { useState } from 'react'
+import { ArrowLeft, Check, Clock3, FileText, Workflow, X } from 'lucide-react'
 import { Link, useParams } from 'react-router'
-import { Badge, Card, EmptyState, PageHeader } from '../components/ui'
+import { Badge, Button, Card, EmptyState, PageHeader, Textarea } from '../components/ui'
+import { useReviews } from '../context/useReviews'
 import { exceptionRecords } from '../data/exceptions'
+import type { ExceptionRecord } from '../types/exceptions'
+import type { ExceptionReviewResult } from '../types/review'
 
+const reviewerName = 'Taylor Morgan'
 const severityVariant = { Critical: 'error', High: 'error', Medium: 'warning', Low: 'neutral' } as const
 const statusVariant = { Open: 'info', 'In Review': 'warning', Resolved: 'success', Rejected: 'neutral' } as const
 
 export function ExceptionDetailsPage() {
   const { exceptionId } = useParams<{ exceptionId: string }>()
   const record = exceptionRecords.find((item) => item.id === exceptionId)
+  const { reviews, saveReview } = useReviews()
+  const review = exceptionId ? reviews[exceptionId] : undefined
 
   if (!record) return <section className="exception-detail-page">
     <PageHeader title="Exception not found" breadcrumbs={[{ label: 'Workspace', href: '/' }, { label: 'Exceptions', href: '/exceptions' }, { label: 'Not found' }]} />
-    <div className="ui-card"><EmptyState icon={<FileText size={20} />} title="We couldn't find that exception" description={`No exception with ID ${exceptionId ?? 'unknown'} exists in this mock dataset.`} action={<Link className="ui-button ui-button--outline ui-button--sm" to="/exceptions"><ArrowLeft size={14} /> Back to Exceptions</Link>} /></div>
+    <div className="ui-card"><EmptyState icon={<FileText size={20} />} title="We couldn't find that exception" description={`No exception with ID ${exceptionId ?? 'unknown'} exists in the sample data.`} action={<Link className="ui-button ui-button--outline ui-button--sm" to="/exceptions"><ArrowLeft size={14} /> Back to Exceptions</Link>} /></div>
   </section>
 
-  return <section className="exception-detail-page">
-    <PageHeader title={record.title} description={`Exception ${record.id}`} breadcrumbs={[{ label: 'Workspace', href: '/' }, { label: 'Exceptions', href: '/exceptions' }, { label: record.id }]} actions={<Link className="ui-button ui-button--outline" to="/exceptions"><ArrowLeft size={15} /> Back to Exceptions</Link>} />
-    <Card title="Problem details" description="What happened and which workflow it affected. This is sample data." className="exception-detail-card">
-      <div className="exception-detail__badges"><Badge variant={severityVariant[record.severity]}>{record.severity === 'Critical' ? 'Critical • Urgent' : record.severity}</Badge><Badge variant={statusVariant[record.status]}>{record.status}</Badge></div>
-      <dl className="exception-detail__grid">
-        <div><dt><Workflow size={15} />Workflow</dt><dd>{record.workflowName}</dd></div>
-        <div><dt>Assigned reviewer</dt><dd>{record.assignedReviewer ?? 'Unassigned'}</dd></div>
-        <div><dt><Clock3 size={15} />Detected</dt><dd><time dateTime={record.detectedAt}>{new Date(record.detectedAt).toLocaleString()}</time></dd></div>
-        <div><dt>Execution</dt><dd>{record.executionId}</dd></div>
-        <div><dt>AI confidence</dt><dd>{Math.round(record.confidenceScore * 100)}%</dd></div>
-      </dl>
-      <div className="exception-detail__description"><h2>Description</h2><p>{record.description}</p></div>
-      <p className="exception-detail__note">Confidence is contextual information for review; a lower score does not by itself mean the output is incorrect.</p>
-    </Card>
+  return <ReviewWorkspace key={record.id} record={record} review={review} saveReview={saveReview} />
+}
+
+function ReviewWorkspace({ record, review, saveReview }: { record: ExceptionRecord; review: ExceptionReviewResult | undefined; saveReview: (result: ExceptionReviewResult) => boolean }) {
+  const [correctedResponse, setCorrectedResponse] = useState(record.aiResponse)
+  const [reviewerNotes, setReviewerNotes] = useState('')
+  const [error, setError] = useState('')
+
+  const completeReview = (decision: ExceptionReviewResult['decision']) => {
+    if (review) return
+    if (decision === 'Approved' && correctedResponse.trim() === '') {
+      setError('Add the response you want to approve before continuing.')
+      return
+    }
+    if (decision === 'Rejected' && !window.confirm('Reject this AI response? This records your decision in the sample workspace.')) return
+
+    const result: ExceptionReviewResult = {
+      exceptionId: record.id,
+      decision,
+      correctedResponse: correctedResponse.trim(),
+      reviewerNotes: reviewerNotes.trim(),
+      reviewerName,
+      reviewedAt: new Date().toISOString(),
+    }
+    saveReview(result)
+  }
+
+  const displayedStatus = review ? (review.decision === 'Approved' ? 'Resolved' : 'Rejected') : record.status
+  const alreadyClosed = !review && (record.status === 'Resolved' || record.status === 'Rejected')
+
+  return <section className="exception-detail-page review-workspace">
+    <PageHeader
+      title={record.title}
+      description={`${record.id} · ${record.workflowName}`}
+      breadcrumbs={[{ label: 'Workspace', href: '/' }, { label: 'Exceptions', href: '/exceptions' }, { label: record.id }]}
+      actions={<Link className="ui-button ui-button--outline" to="/exceptions"><ArrowLeft size={15} /> Back to Exceptions</Link>}
+    />
+
+    <div className="review-workspace__badges" aria-label="Exception details">
+      <Badge variant={statusVariant[displayedStatus]}>{displayedStatus === 'Open' || displayedStatus === 'In Review' ? 'Needs review' : displayedStatus}</Badge>
+      <Badge variant={severityVariant[record.severity]}>{record.severity} severity</Badge>
+      <span><Workflow size={14} aria-hidden="true" />{record.workflowName}</span>
+    </div>
+
+    <div className="review-workspace__grid">
+      <div className="review-workspace__main">
+        <Card title="Original customer message" description="This is the message that started the workflow. It cannot be changed.">
+          <blockquote className="review-message">“{record.customerMessage}”</blockquote>
+        </Card>
+        <Card title="Original AI response" description="The response created by the workflow. This original is kept for comparison.">
+          <blockquote className="review-message review-message--ai">“{record.aiResponse}”</blockquote>
+        </Card>
+        <Card title="Why this needs review" description="A short explanation based on the sample exception record.">
+          <p className="review-reason">{record.description}</p>
+        </Card>
+        <Card title="Corrected response" description="Edit the response you want to approve. Your changes will not replace the original AI response.">
+          <Textarea
+            label="Response to review"
+            helperText="This prototype records your review only. It does not send a message to the customer or carry out an action such as a refund."
+            rows={5}
+            value={review?.correctedResponse ?? correctedResponse}
+            onChange={(event) => { setCorrectedResponse(event.target.value); setError('') }}
+            disabled={Boolean(review)}
+            error={error || undefined}
+          />
+        </Card>
+        <Card title="Reviewer notes" description="Optional notes to explain your decision.">
+          <Textarea label="Notes" rows={3} placeholder="Add a short note about what you checked…" value={review?.reviewerNotes ?? reviewerNotes} onChange={(event) => setReviewerNotes(event.target.value)} disabled={Boolean(review)} />
+        </Card>
+      </div>
+
+      <aside className="review-workspace__side">
+        <Card title={review || alreadyClosed ? 'Review result' : 'Your decision'} description={review ? 'This decision is recorded in the current session.' : alreadyClosed ? 'This sample item was already closed.' : 'Choose what should happen to this response.'}>
+          {review ? <div className="review-result" role="status">
+            <Badge variant={review.decision === 'Approved' ? 'success' : 'neutral'}>{review.decision === 'Approved' ? 'Approved · Resolved' : 'Rejected'}</Badge>
+            <p><strong>Reviewed by</strong>{review.reviewerName}</p>
+            <p><strong>Review time</strong><time dateTime={review.reviewedAt}>{new Date(review.reviewedAt).toLocaleString()}</time></p>
+            {review.decision === 'Approved' && <div><strong>Approved response</strong><p>{review.correctedResponse}</p></div>}
+            {review.reviewerNotes && <div><strong>{review.decision === 'Rejected' ? 'Reason' : 'Reviewer notes'}</strong><p>{review.reviewerNotes}</p></div>}
+            <p className="review-result__note">This records a human review decision only. No customer message or business action was sent.</p>
+          </div> : alreadyClosed ? <div className="review-result" role="status"><Badge variant={statusVariant[record.status]}>{record.status}</Badge><p>This exception was already marked {record.status.toLowerCase()} in the sample data. It cannot be reviewed again.</p></div> : <>
+            <p className="review-decision-copy">Check the message and response, then choose whether to approve or reject it.</p>
+            <div className="review-actions">
+              <Button leadingIcon={<Check size={16} />} onClick={() => completeReview('Approved')}>Approve response</Button>
+              <Button variant="destructive" leadingIcon={<X size={16} />} onClick={() => completeReview('Rejected')}>Reject response</Button>
+            </div>
+          </>}
+        </Card>
+        {!review && <p className="review-workspace__session-note"><Clock3 size={14} />Review decisions are saved for this browser session and reset when the page is refreshed.</p>}
+      </aside>
+    </div>
   </section>
 }
