@@ -21,7 +21,7 @@ export function ExecutionDetailsPage() {
 
   if (!record) return <section className="execution-detail-page">
     <PageHeader title="Execution not found" breadcrumbs={[{ label: 'Workspace', href: '/' }, { label: 'Executions', href: '/executions' }, { label: 'Not found' }]} />
-    <div className="ui-card"><EmptyState icon={<FileText size={20} />} title="We couldn't find that execution" description={`No execution with ID ${executionId ?? 'unknown'} exists in the sample history.`} action={<Link className="ui-button ui-button--outline ui-button--sm" to="/executions"><ArrowLeft size={14} /> Back to Executions</Link>} /></div>
+    <div className="min-w-0 overflow-hidden rounded-fg-lg border border-fg-border bg-white shadow-fg-sm"><EmptyState icon={<FileText size={20} />} title="We couldn't find that execution" description={`No execution with ID ${executionId ?? 'unknown'} exists in the sample history.`} action={<Link className="inline-flex min-h-8 items-center justify-center gap-2 rounded-fg-md border border-fg-border-strong bg-white px-2.5 text-xs font-semibold text-fg-primary hover:bg-fg-surface-muted" to="/executions"><ArrowLeft size={14} /> Back to Executions</Link>} /></div>
   </section>
 
   const exception = record.relatedExceptionId ? exceptionRecords.find((item) => item.id === record.relatedExceptionId) : undefined
@@ -29,7 +29,7 @@ export function ExecutionDetailsPage() {
   const exceptionStatus = review ? review.decision === 'Approved' ? 'Resolved' : 'Rejected' : exception?.status
 
   return <section className="execution-detail-page">
-    <PageHeader title={record.id} description={record.workflowName} breadcrumbs={[{ label: 'Workspace', href: '/' }, { label: 'Executions', href: '/executions' }, { label: record.id }]} actions={<Link className="ui-button ui-button--outline" to="/executions"><ArrowLeft size={15} /> Back to Executions</Link>} />
+    <PageHeader title={record.id} description={record.workflowName} breadcrumbs={[{ label: 'Workspace', href: '/' }, { label: 'Executions', href: '/executions' }, { label: record.id }]} actions={<Link className="inline-flex min-h-[38px] items-center justify-center gap-2 rounded-fg-md border border-fg-border-strong bg-white px-3.5 text-[13px] font-semibold text-fg-primary hover:bg-fg-surface-muted" to="/executions"><ArrowLeft size={15} /> Back to Executions</Link>} />
     <div className="execution-detail__badges"><Badge variant={statusVariant[record.status]}>{record.status}</Badge><span><Workflow size={14} aria-hidden="true" />{record.workflowName}</span></div>
 
     <section className="execution-detail__summary" aria-label="Execution details">

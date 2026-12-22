@@ -78,7 +78,7 @@ export function ExecutionHistoryPage() {
     </div>
 
     {visible.length ? <>
-      <div className="execution-table-wrap ui-card">
+      <div className="execution-table-wrap rounded-fg-lg border border-fg-border bg-white shadow-fg-sm">
         <table className="execution-table">
           <caption className="execution-sr-only">Workflow executions matching the selected search and filters</caption>
           <thead><tr>
@@ -107,7 +107,7 @@ export function ExecutionHistoryPage() {
         <Link className="execution-mobile-card__action" to={`/executions/${record.id}`}>View execution <Eye size={14} /></Link>
       </article>)}</div>
       <Pagination page={currentPage} pageSize={pageSize} total={filtered.length} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1) }} />
-    </> : <div className="ui-card"><EmptyState icon={<Search size={20} />} title="No executions found" description="Try a different search or clear your filters." action={<Button variant="outline" size="sm" onClick={clearFilters}>Clear filters</Button>} /></div>}
+    </> : <div className="min-w-0 overflow-hidden rounded-fg-lg border border-fg-border bg-white shadow-fg-sm"><EmptyState icon={<Search size={20} />} title="No executions found" description="Try a different search or clear your filters." action={<Button variant="outline" size="sm" onClick={clearFilters}>Clear filters</Button>} /></div>}
   </section>
 }
 

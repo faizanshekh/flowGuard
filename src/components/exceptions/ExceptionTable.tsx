@@ -30,7 +30,7 @@ function ExceptionBadges({ record }: { record: ExceptionRecord }) {
 }
 
 export function ExceptionTable({ records, sortField, sortDirection, onSort }: ExceptionTableProps) {
-  return <div className="exception-list ui-card">
+  return <div className="exception-list min-w-0 overflow-hidden rounded-fg-lg border border-fg-border bg-white shadow-fg-sm">
     <div className="exception-table-wrap">
       <table className="exception-table">
         <caption className="overview-sr-only">Exceptions matching the current search and filters</caption>

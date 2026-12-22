@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { AlertCircle, ListFilter } from 'lucide-react'
-import { EmptyState, PageHeader } from '../components/ui'
+import { Button, EmptyState, PageHeader } from '../components/ui'
 import { ExceptionFilters } from '../components/exceptions/ExceptionFilters'
 import { ExceptionSummaryCards } from '../components/exceptions/ExceptionSummaryCards'
 import { ExceptionTable, Pagination } from '../components/exceptions/ExceptionTable'
@@ -66,6 +66,6 @@ export function ExceptionsPage() {
     {visibleRecords.length > 0 ? <>
       <ExceptionTable records={visibleRecords} sortField={sortField} sortDirection={sortDirection} onSort={changeSort} />
       <Pagination page={currentPage} pageSize={pageSize} total={filteredRecords.length} onPageChange={setPage} onPageSizeChange={changePageSize} />
-    </> : <div className="ui-card"><EmptyState icon={<AlertCircle size={20} />} title="No exceptions match these filters" description="Try changing your search or filter selections to see more results." action={<button className="ui-button ui-button--outline ui-button--sm" type="button" onClick={clearFilters}><ListFilter size={14} /> Clear filters</button>} /></div>}
+    </> : <div className="min-w-0 overflow-hidden rounded-fg-lg border border-fg-border bg-white shadow-fg-sm"><EmptyState icon={<AlertCircle size={20} />} title="No exceptions match these filters" description="Try changing your search or filter selections to see more results." action={<Button variant="outline" size="sm" onClick={clearFilters} leadingIcon={<ListFilter size={14} />}>Clear filters</Button>} /></div>}
   </div>
 }

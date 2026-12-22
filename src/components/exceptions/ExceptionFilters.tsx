@@ -17,7 +17,7 @@ export function ExceptionFilters({ filters, resultCount, onChange, onClear }: Ex
   const hasFilters = filters.search !== '' || filters.status !== 'All' || filters.severity !== 'All' || filters.workflow !== 'All' || filters.assignment !== 'All'
   const update = <K extends keyof ExceptionFiltersState>(key: K, value: ExceptionFiltersState[K]) => onChange({ ...filters, [key]: value })
 
-  return <section className="exception-filters ui-card" aria-label="Search and filter exceptions">
+  return <section className="exception-filters min-w-0 overflow-hidden rounded-fg-lg border border-fg-border bg-white shadow-fg-sm" aria-label="Search and filter exceptions">
     <div className="exception-filters__heading"><div><SlidersHorizontal size={16} /><h2>Search and filter</h2></div><span>{resultCount} matching {resultCount === 1 ? 'exception' : 'exceptions'}</span></div>
     <div className="exception-filters__controls">
       <Input label="Search exceptions" aria-label="Search exceptions" placeholder="Search title, ID, workflow or details" value={filters.search} onChange={(event) => update('search', event.target.value)} className="exception-filters__search-control" />

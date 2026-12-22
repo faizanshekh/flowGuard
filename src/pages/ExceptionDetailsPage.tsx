@@ -19,7 +19,7 @@ export function ExceptionDetailsPage() {
 
   if (!record) return <section className="exception-detail-page">
     <PageHeader title="Exception not found" breadcrumbs={[{ label: 'Workspace', href: '/' }, { label: 'Exceptions', href: '/exceptions' }, { label: 'Not found' }]} />
-    <div className="ui-card"><EmptyState icon={<FileText size={20} />} title="We couldn't find that exception" description={`No exception with ID ${exceptionId ?? 'unknown'} exists in the sample data.`} action={<Link className="ui-button ui-button--outline ui-button--sm" to="/exceptions"><ArrowLeft size={14} /> Back to Exceptions</Link>} /></div>
+    <div className="min-w-0 overflow-hidden rounded-fg-lg border border-fg-border bg-white shadow-fg-sm"><EmptyState icon={<FileText size={20} />} title="We couldn't find that exception" description={`No exception with ID ${exceptionId ?? 'unknown'} exists in the sample data.`} action={<Link className="inline-flex min-h-8 items-center justify-center gap-2 rounded-fg-md border border-fg-border-strong bg-white px-2.5 text-xs font-semibold text-fg-primary hover:bg-fg-surface-muted" to="/exceptions"><ArrowLeft size={14} /> Back to Exceptions</Link>} /></div>
   </section>
 
   return <ReviewWorkspace key={record.id} record={record} review={review} saveReview={saveReview} />
@@ -57,7 +57,7 @@ function ReviewWorkspace({ record, review, saveReview }: { record: ExceptionReco
       title={record.title}
       description={`${record.id} · ${record.workflowName}`}
       breadcrumbs={[{ label: 'Workspace', href: '/' }, { label: 'Exceptions', href: '/exceptions' }, { label: record.id }]}
-      actions={<Link className="ui-button ui-button--outline" to="/exceptions"><ArrowLeft size={15} /> Back to Exceptions</Link>}
+      actions={<Link className="inline-flex min-h-[38px] items-center justify-center gap-2 rounded-fg-md border border-fg-border-strong bg-white px-3.5 text-[13px] font-semibold text-fg-primary hover:bg-fg-surface-muted" to="/exceptions"><ArrowLeft size={15} /> Back to Exceptions</Link>}
     />
 
     <div className="review-workspace__badges" aria-label="Exception details">

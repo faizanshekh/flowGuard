@@ -9,6 +9,7 @@ export interface SkeletonProps {
 
 export function Skeleton({ variant = 'text', width, height, className = '' }: SkeletonProps) {
   const style: CSSProperties = { width, height }
-  const classes = ['ui-skeleton', `ui-skeleton--${variant}`, className].filter(Boolean).join(' ')
+  const variantClasses = { text: 'h-3 w-full rounded-full', circle: 'size-[38px] rounded-full', rect: 'h-[88px] w-full rounded-fg-md' }
+  const classes = `block max-w-full bg-[#e8eeea] ${variantClasses[variant]} ${className}`
   return <span className={classes} style={style} aria-hidden="true" />
 }
