@@ -88,13 +88,13 @@ export function ExecutionHistoryPage() {
             <th scope="col">Steps</th><th scope="col">Related exception</th><th scope="col"><span className="execution-sr-only">Action</span></th>
           </tr></thead>
           <tbody>{visible.map((record) => <tr key={record.id}>
-            <td><Link className="execution-id-link" to={`/executions/${record.id}`}>{record.id}</Link></td>
-            <td>{record.workflowName}</td>
+            <td><Link className="execution-id-link" title={record.id} to={`/executions/${record.id}`}>{record.id}</Link></td>
+            <td><span className="execution-workflow-name" title={record.workflowName}>{record.workflowName}</span></td>
             <td><Badge variant={statusVariant[record.status]}>{record.status}</Badge></td>
             <td><time dateTime={record.startedAt}>{formatStartedAt(record.startedAt)}</time></td>
             <td>{formatDuration(record.durationMs)}</td>
             <td>{record.stepCount}</td>
-            <td>{record.relatedExceptionId ? <Link className="execution-exception-link" to={`/exceptions/${record.relatedExceptionId}`}>{record.relatedExceptionId}</Link> : '—'}</td>
+            <td>{record.relatedExceptionId ? <Link className="execution-exception-link" title={`Open exception ${record.relatedExceptionId}`} to={`/exceptions/${record.relatedExceptionId}`}>{record.relatedExceptionId}</Link> : '—'}</td>
             <td><Link className="execution-view-link" to={`/executions/${record.id}`} aria-label={`View execution ${record.id}`}><Eye size={15} />Details</Link></td>
           </tr>)}</tbody>
         </table>

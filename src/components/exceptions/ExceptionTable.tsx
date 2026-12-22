@@ -26,7 +26,7 @@ function SortButton({ field, label, active, direction, onSort }: { field: Except
 }
 
 function ExceptionBadges({ record }: { record: ExceptionRecord }) {
-  return <div className="exception-row__badges"><Badge variant={severityVariant[record.severity]}>{record.severity === 'Critical' ? 'Critical • Urgent' : record.severity}</Badge><Badge variant={statusVariant[record.status]}>{record.status}</Badge></div>
+  return <div className="exception-row__badges"><Badge className="exception-severity-badge" variant={severityVariant[record.severity]}>{record.severity === 'Critical' ? 'Critical • Urgent' : record.severity}</Badge><Badge variant={statusVariant[record.status]}>{record.status}</Badge></div>
 }
 
 export function ExceptionTable({ records, sortField, sortDirection, onSort }: ExceptionTableProps) {
@@ -36,9 +36,9 @@ export function ExceptionTable({ records, sortField, sortDirection, onSort }: Ex
         <caption className="overview-sr-only">Exceptions matching the current search and filters</caption>
         <thead><tr><th scope="col">Exception</th><th scope="col">Workflow</th><th scope="col"><SortButton field="severity" label="Severity" active={sortField === 'severity'} direction={sortDirection} onSort={onSort} /></th><th scope="col"><SortButton field="status" label="Status" active={sortField === 'status'} direction={sortDirection} onSort={onSort} /></th><th scope="col">Reviewer</th><th scope="col"><SortButton field="detectedAt" label="Detected" active={sortField === 'detectedAt'} direction={sortDirection} onSort={onSort} /></th><th scope="col"><span className="overview-sr-only">Action</span></th></tr></thead>
         <tbody>{records.map((record) => <tr key={record.id}>
-          <td><div className="exception-row__title"><strong>{record.title}</strong><span>{record.id} · {record.description}</span></div></td>
-          <td><span className="exception-row__workflow">{record.workflowName}</span></td>
-          <td><Badge variant={severityVariant[record.severity]}>{record.severity === 'Critical' ? 'Critical • Urgent' : record.severity}</Badge></td>
+          <td><div className="exception-row__title"><strong title={record.title}>{record.title}</strong><span title={`${record.id} · ${record.description}`}>{record.id} · {record.description}</span></div></td>
+          <td><span className="exception-row__workflow" title={record.workflowName}>{record.workflowName}</span></td>
+          <td><Badge className="exception-severity-badge" variant={severityVariant[record.severity]}>{record.severity === 'Critical' ? 'Critical • Urgent' : record.severity}</Badge></td>
           <td><Badge variant={statusVariant[record.status]}>{record.status}</Badge></td>
           <td>{record.assignedReviewer ? <span className="exception-reviewer">{record.assignedReviewer}</span> : <span className="exception-unassigned">Unassigned</span>}</td>
           <td><time dateTime={record.detectedAt}>{formatDetectedAt(record.detectedAt)}</time></td>
