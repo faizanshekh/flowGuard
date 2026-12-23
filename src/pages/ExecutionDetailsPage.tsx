@@ -29,7 +29,7 @@ export function ExecutionDetailsPage() {
   const exceptionStatus = review ? review.decision === 'Approved' ? 'Resolved' : 'Rejected' : exception?.status
 
   return <section className="execution-detail-page">
-    <PageHeader title={record.id} description={record.workflowName} breadcrumbs={[{ label: 'Workspace', href: '/' }, { label: 'Executions', href: '/executions' }, { label: record.id }]} actions={<Link className="inline-flex min-h-[38px] items-center justify-center gap-2 rounded-fg-md border border-fg-border-strong bg-white px-3.5 text-[13px] font-semibold text-fg-primary hover:bg-fg-surface-muted" to="/executions"><ArrowLeft size={15} /> Back to Executions</Link>} />
+    <PageHeader title={record.id} description={record.workflowName} breadcrumbs={[{ label: 'Workspace', href: '/' }, { label: 'Executions', href: '/executions' }, { label: `${record.id} · ${record.workflowName}` }]} actions={<Link className="inline-flex min-h-[38px] items-center justify-center gap-2 rounded-fg-md border border-fg-border-strong bg-white px-3.5 text-[13px] font-semibold text-fg-primary hover:bg-fg-surface-muted" to="/executions"><ArrowLeft size={15} /> Back to Executions</Link>} />
     <div className="execution-detail__badges"><Badge variant={statusVariant[record.status]}>{record.status}</Badge><span><Workflow size={14} aria-hidden="true" />{record.workflowName}</span></div>
 
     <section className="execution-detail__summary" aria-label="Execution details">

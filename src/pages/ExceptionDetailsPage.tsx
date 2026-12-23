@@ -63,7 +63,7 @@ function ReviewWorkspace({ record, review, saveReview }: { record: ExceptionReco
     <PageHeader
       title={record.title}
       description={`${record.id} · ${record.workflowName}`}
-      breadcrumbs={[{ label: 'Workspace', href: '/' }, { label: 'Exceptions', href: '/exceptions' }, { label: record.id }]}
+      breadcrumbs={[{ label: 'Workspace', href: '/' }, { label: 'Exceptions', href: '/exceptions' }, { label: `${record.id} · ${record.title}` }]}
       actions={<Link className="inline-flex min-h-[38px] items-center justify-center gap-2 rounded-fg-md border border-fg-border-strong bg-white px-3.5 text-[13px] font-semibold text-fg-primary hover:bg-fg-surface-muted" to="/exceptions"><ArrowLeft size={15} /> Back to Exceptions</Link>}
     />
 
