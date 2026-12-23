@@ -3,12 +3,12 @@ import { AppLayout } from '../components/layout/AppLayout'
 import { OverviewPage } from '../pages/OverviewPage'
 import { ExceptionsPage } from '../pages/ExceptionsPage'
 import { ExceptionDetailsPage } from '../pages/ExceptionDetailsPage'
-import { SectionPage } from '../pages/SectionPage'
 import { UiPreviewPage } from '../pages/UiPreviewPage'
 import { AuditHistoryPage } from '../pages/AuditHistoryPage'
 import { ExecutionHistoryPage } from '../pages/ExecutionHistoryPage'
 import { ExecutionDetailsPage } from '../pages/ExecutionDetailsPage'
 import { AnalyticsPage } from '../pages/AnalyticsPage'
+import { SettingsPage } from '../pages/SettingsPage'
 
 export const router = createBrowserRouter([
   {
@@ -22,7 +22,7 @@ export const router = createBrowserRouter([
       { path: '/executions/:executionId', element: <ExecutionDetailsPage /> },
       { path: '/analytics', element: <AnalyticsPage /> },
       { path: '/audit-history', element: <AuditHistoryPage /> },
-      { path: '/settings', element: <SectionPage title="Settings" /> },
+      { path: '/settings', element: <SettingsPage /> },
     ],
   },
 ])

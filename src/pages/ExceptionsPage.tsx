@@ -6,6 +6,7 @@ import { ExceptionSummaryCards } from '../components/exceptions/ExceptionSummary
 import { ExceptionTable, Pagination } from '../components/exceptions/ExceptionTable'
 import { exceptionRecords } from '../data/exceptions'
 import { useReviews } from '../context/useReviews'
+import { useSettings } from '../context/useSettings'
 import type { ExceptionFiltersState, ExceptionRecord, ExceptionSortField, SortDirection } from '../types/exceptions'
 
 const initialFilters: ExceptionFiltersState = { search: '', status: 'All', severity: 'All', workflow: 'All', assignment: 'All' }
@@ -20,6 +21,7 @@ function compareRecords(a: ExceptionRecord, b: ExceptionRecord, field: Exception
 
 export function ExceptionsPage() {
   const { reviews } = useReviews()
+  const { settings } = useSettings()
   const records = useMemo(() => exceptionRecords.map((record) => {
     const review = reviews[record.id]
     if (!review) return record
@@ -36,14 +38,15 @@ export function ExceptionsPage() {
     const matching = records.filter((record) => {
       const matchesSearch = query === '' || [record.id, record.title, record.description, record.workflowName].some((value) => value.toLocaleLowerCase().includes(query))
       const matchesStatus = filters.status === 'All' || record.status === filters.status
+      const matchesCompletedPreference = settings.review.showCompletedExceptions || filters.status !== 'All' || record.status === 'Open' || record.status === 'In Review'
       const matchesSeverity = filters.severity === 'All' || record.severity === filters.severity
       const matchesWorkflow = filters.workflow === 'All' || record.workflowId === filters.workflow
       const matchesAssignment = filters.assignment === 'All' || (filters.assignment === 'Assigned' ? Boolean(record.assignedReviewer) : !record.assignedReviewer)
-      return matchesSearch && matchesStatus && matchesSeverity && matchesWorkflow && matchesAssignment
+      return matchesSearch && matchesStatus && matchesCompletedPreference && matchesSeverity && matchesWorkflow && matchesAssignment
     })
 
     return matching.sort((a, b) => compareRecords(a, b, sortField) * (sortDirection === 'ascending' ? 1 : -1))
-  }, [filters, records, sortDirection, sortField])
+  }, [filters, records, settings.review.showCompletedExceptions, sortDirection, sortField])
 
   const pageCount = Math.max(1, Math.ceil(filteredRecords.length / pageSize))
   const currentPage = Math.min(page, pageCount)
@@ -61,6 +64,7 @@ export function ExceptionsPage() {
   return <div className="exceptions-page">
     <PageHeader title="Exceptions" description="Review unusual results and problems found in your AI workflows." breadcrumbs={[{ label: 'Workspace', href: '/' }, { label: 'Exceptions' }]} />
     <p className="exceptions-context"><strong>{records.length} total records</strong><span> · Sample data for this workspace.</span></p>
+    {!settings.review.showCompletedExceptions && filters.status === 'All' && <p className="m-0 text-xs text-fg-muted">Completed exceptions are hidden by your Settings preference. Choose a specific status to view them.</p>}
     <ExceptionSummaryCards records={records} />
     <ExceptionFilters filters={filters} resultCount={filteredRecords.length} onChange={updateFilters} onClear={clearFilters} />
     {visibleRecords.length > 0 ? <>
