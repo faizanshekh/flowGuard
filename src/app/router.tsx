@@ -8,6 +8,7 @@ import { UiPreviewPage } from '../pages/UiPreviewPage'
 import { AuditHistoryPage } from '../pages/AuditHistoryPage'
 import { ExecutionHistoryPage } from '../pages/ExecutionHistoryPage'
 import { ExecutionDetailsPage } from '../pages/ExecutionDetailsPage'
+import { AnalyticsPage } from '../pages/AnalyticsPage'
 
 export const router = createBrowserRouter([
   {
@@ -19,7 +20,7 @@ export const router = createBrowserRouter([
       { path: '/exceptions/:exceptionId', element: <ExceptionDetailsPage /> },
       { path: '/executions', element: <ExecutionHistoryPage /> },
       { path: '/executions/:executionId', element: <ExecutionDetailsPage /> },
-      { path: '/analytics', element: <SectionPage title="Analytics" /> },
+      { path: '/analytics', element: <AnalyticsPage /> },
       { path: '/audit-history', element: <AuditHistoryPage /> },
       { path: '/settings', element: <SectionPage title="Settings" /> },
     ],
