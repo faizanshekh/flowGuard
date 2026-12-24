@@ -12,6 +12,15 @@ dist
 dist-ssr
 *.local
 
+# Local environment values (keep example templates shareable)
+.env
+.env.*
+!.env.example
+
+# Local-only interview preparation and private notes
+/docs/INTERVIEW_PREPARATION.md
+/docs/private/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
