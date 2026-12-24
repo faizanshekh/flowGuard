@@ -9,6 +9,7 @@ import { ExecutionHistoryPage } from '../pages/ExecutionHistoryPage'
 import { ExecutionDetailsPage } from '../pages/ExecutionDetailsPage'
 import { AnalyticsPage } from '../pages/AnalyticsPage'
 import { SettingsPage } from '../pages/SettingsPage'
+import { NotFoundPage } from '../pages/NotFoundPage'
 
 export const router = createBrowserRouter([
   {
@@ -23,6 +24,7 @@ export const router = createBrowserRouter([
       { path: '/analytics', element: <AnalyticsPage /> },
       { path: '/audit-history', element: <AuditHistoryPage /> },
       { path: '/settings', element: <SettingsPage /> },
+      { path: '*', element: <NotFoundPage /> },
     ],
   },
 ])

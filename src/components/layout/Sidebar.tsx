@@ -25,7 +25,7 @@ export function Sidebar({ open, onNavigate }: SidebarProps) {
           </NavLink>
         ))}
       </nav>
-      <div className="mt-auto flex items-center gap-2 border-t border-fg-border px-[9px] pt-[18px] pb-0.5 text-[11px] text-[#718078]"><div className="size-[7px] rounded-full bg-[#29a36a] shadow-[0_0_0_3px_#e8f6ee]" /><span>All systems operational</span></div>
+      <div className="mt-auto flex items-center gap-2 border-t border-fg-border px-[9px] pt-[18px] pb-0.5 text-[11px] text-[#718078]"><div className="size-[7px] rounded-full bg-[#29a36a] shadow-[0_0_0_3px_#e8f6ee]" aria-hidden="true" /><span>Sample data workspace</span></div>
     </aside>
   )
 }

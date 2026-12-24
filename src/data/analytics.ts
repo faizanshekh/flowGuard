@@ -21,6 +21,12 @@ function isWithinRange(date: string, range: AnalyticsRange, now: number) {
   return range === 'all' || new Date(date).getTime() >= now - daysByRange[range] * 86_400_000
 }
 
+function getExceptionStatus(exception: { id: string; status: ExceptionStatus }, reviews: Record<string, ExceptionReviewResult>): ExceptionStatus {
+  const review = reviews[exception.id]
+  if (!review) return exception.status
+  return review.decision === 'Approved' ? 'Resolved' : 'Rejected'
+}
+
 function makeTrendBuckets(range: AnalyticsRange, now: number, executions: ExecutionRecord[]): AnalyticsTrendBucket[] {
   const count = range === '7d' ? 7 : 6
   const rangeStart = range === 'all'
@@ -89,7 +95,7 @@ export function buildAnalytics(range: AnalyticsRange, reviews: Record<string, Ex
   for (const execution of executions) executionsByStatus[execution.status] += 1
   for (const exception of exceptions) {
     exceptionsBySeverity[exception.severity] += 1
-    exceptionsByStatus[exception.status] += 1
+    exceptionsByStatus[getExceptionStatus(exception, reviews)] += 1
   }
 
   const reviewed = exceptions.flatMap((exception) => reviews[exception.id] ? [reviews[exception.id]] : [])
@@ -102,7 +108,10 @@ export function buildAnalytics(range: AnalyticsRange, reviews: Record<string, Ex
   const successfulExecutions = executionsByStatus.Successful
   const failedExecutions = executionsByStatus.Failed
   const completedExecutions = totalExecutions - executionsByStatus.Running
-  const pendingExceptions = exceptions.filter((exception) => !reviews[exception.id] && (exception.status === 'Open' || exception.status === 'In Review')).length
+  const pendingExceptions = exceptions.filter((exception) => {
+    const status = getExceptionStatus(exception, reviews)
+    return status === 'Open' || status === 'In Review'
+  }).length
   const workflows = summarizeWorkflows(executions)
   const coverageTimestamps = [
     ...executions.map((record) => new Date(record.startedAt).getTime()),

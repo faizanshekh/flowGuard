@@ -35,7 +35,7 @@ export function AppLayout() {
   useEffect(() => {
     if (panel === 'search') searchInputRef.current?.focus()
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setPanel(null)
+      if (event.key === 'Escape') { setPanel(null); setMenuOpen(false) }
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault()
         setPanel('search')
@@ -56,26 +56,35 @@ export function AppLayout() {
     const term = query.trim().toLocaleLowerCase()
     if (!term) return []
     const matched: SearchResult[] = []
+    const categoryCounts = new Map<SearchResult['category'], number>()
+    const addResult = (result: SearchResult) => {
+      const count = categoryCounts.get(result.category) ?? 0
+      if (count >= 3) return
+      categoryCounts.set(result.category, count + 1)
+      matched.push(result)
+    }
     for (const record of exceptionRecords) {
       if (`${record.id} ${record.title} ${record.workflowName} ${record.description}`.toLocaleLowerCase().includes(term)) {
-        matched.push({ category: 'Exceptions', title: record.title, detail: `${record.id} · ${record.workflowName}`, status: record.status, href: `/exceptions/${record.id}` })
+        const review = reviews[record.id]
+        const status = review ? review.decision === 'Approved' ? 'Resolved' : 'Rejected' : record.status
+        addResult({ category: 'Exceptions', title: record.title, detail: `${record.id} · ${record.workflowName}`, status, href: `/exceptions/${record.id}` })
       }
     }
     for (const record of executionRecords) {
       if (`${record.id} ${record.workflowName} ${record.summary}`.toLocaleLowerCase().includes(term)) {
-        matched.push({ category: 'Executions', title: record.id, detail: record.workflowName, status: record.status, href: `/executions/${record.id}` })
+        addResult({ category: 'Executions', title: record.id, detail: record.workflowName, status: record.status, href: `/executions/${record.id}` })
       }
     }
     const workflows = new Map<string, { label: string; href: string }>()
     for (const record of executionRecords) {
       if (record.workflowName.toLocaleLowerCase().includes(term) && !workflows.has(record.workflowId)) workflows.set(record.workflowId, { label: record.workflowName, href: `/executions/${record.id}` })
     }
-    for (const workflow of workflows.values()) matched.push({ category: 'Workflows', title: workflow.label, detail: 'Open the latest matching execution', href: workflow.href })
+    for (const workflow of workflows.values()) addResult({ category: 'Workflows', title: workflow.label, detail: 'Open the latest matching execution', href: workflow.href })
     for (const review of Object.values(reviews)) {
       const exception = exceptionRecords.find((record) => record.id === review.exceptionId)
       const title = exception?.title ?? review.exceptionId
       if (`${review.exceptionId} ${title} ${review.reviewerName} ${review.decision}`.toLocaleLowerCase().includes(term)) {
-        matched.push({ category: 'Audit history', title: `${review.decision}: ${title}`, detail: `${review.exceptionId} · ${review.reviewerName}`, status: 'Reviewed', href: `/exceptions/${review.exceptionId}` })
+        addResult({ category: 'Audit history', title: `${review.decision}: ${title}`, detail: `${review.exceptionId} · ${review.reviewerName}`, status: 'Reviewed', href: `/exceptions/${review.exceptionId}` })
       }
     }
     return matched.slice(0, 12)
@@ -84,7 +93,7 @@ export function AppLayout() {
   const notifications = useMemo<Notice[]>(() => {
     const list: Notice[] = []
     if (settings.notifications.newExceptions) {
-      for (const record of exceptionRecords.filter((item) => item.status === 'Open' || item.status === 'In Review').slice(0, 5)) {
+      for (const record of exceptionRecords.filter((item) => !reviews[item.id] && (item.status === 'Open' || item.status === 'In Review')).slice(0, 5)) {
         list.push({ id: `exception:${record.id}`, title: 'Exception needs review', description: `${record.title} · ${record.workflowName}`, time: relativeTime(record.detectedAt), sortAt: Date.parse(record.detectedAt), status: record.severity, href: `/exceptions/${record.id}`, category: 'newExceptions' })
       }
     }
