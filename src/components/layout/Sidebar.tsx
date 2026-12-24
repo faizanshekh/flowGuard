@@ -14,7 +14,7 @@ type SidebarProps = { open: boolean; onNavigate: () => void }
 
 export function Sidebar({ open, onNavigate }: SidebarProps) {
   return (
-    <aside className={`fixed inset-y-0 left-0 z-20 flex w-[248px] flex-col border-r border-fg-border bg-white px-4 pt-[27px] pb-[18px] shadow-fg-md transition-transform duration-200 ${open ? 'max-[760px]:translate-x-0' : 'max-[760px]:-translate-x-full'}`}>
+    <aside className={`fixed inset-y-0 left-0 z-20 flex w-[248px] flex-col border-r border-fg-border bg-white px-4 pt-[27px] pb-[18px] shadow-fg-md transition-transform duration-200 ${open ? 'max-[900px]:translate-x-0' : 'max-[900px]:-translate-x-full'}`}>
       <div className="flex items-center gap-[10px] px-[10px] text-[19px] font-bold tracking-[-.6px] text-fg-primary"><div className="grid size-[31px] place-items-center rounded-[9px] bg-[#e6f4ee] text-fg-brand"><Workflow size={19} strokeWidth={2.2} /></div><span>FlowGuard</span></div>
       <p className="mt-[9px] mb-[30px] ml-[51px] mr-[10px] text-[10px] leading-[1.55] text-[#85928b]">Monitor AI workflows. Review exceptions. Keep humans in control.</p>
       <div className="px-[11px] pb-[11px] text-[10px] font-bold tracking-[1.05px] text-[#98a39e]">WORKSPACE</div>
