@@ -6,3 +6,171 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+enum ExecutionStatus {
+  Successful
+  Failed
+  NeedsReview @map("Needs review")
+  Running
+}
+
+enum ExecutionStepStatus {
+  Successful
+  Failed
+  NeedsReview @map("Needs review")
+  Running
+  Skipped
+}
+
+enum ExceptionSeverity {
+  Critical
+  High
+  Medium
+  Low
+}
+
+enum ExceptionStatus {
+  Open
+  InReview @map("In Review")
+  Resolved
+  Rejected
+}
+
+enum ReviewDecisionType {
+  Approved
+  Rejected
+}
+
+model Workspace {
+  id          String                @id @default(uuid()) @db.Uuid
+  slug        String                @unique @db.VarChar(100)
+  name        String                @db.VarChar(160)
+  description String                @db.Text
+  createdAt   DateTime              @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime              @updatedAt @db.Timestamptz(3)
+  workflows   Workflow[]
+  executions  Execution[]
+  exceptions  Exception[]
+  preferences WorkspacePreferences?
+
+  @@map("workspaces")
+}
+
+model Workflow {
+  id                String      @id @default(uuid()) @db.Uuid
+  workspaceId       String      @db.Uuid
+  publicId          String      @db.VarChar(100)
+  name              String      @db.VarChar(160)
+  description       String      @db.Text
+  monitoringEnabled Boolean     @default(true)
+  createdAt         DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime    @updatedAt @db.Timestamptz(3)
+  workspace         Workspace   @relation(fields: [workspaceId], references: [id])
+  executions        Execution[]
+  exceptions        Exception[]
+
+  @@unique([workspaceId, publicId])
+  @@unique([id, workspaceId])
+  @@index([workspaceId, name])
+  @@map("workflows")
+}
+
+model Execution {
+  id          String          @id @default(uuid()) @db.Uuid
+  workspaceId String          @db.Uuid
+  workflowId  String          @db.Uuid
+  publicId    String          @db.VarChar(100)
+  status      ExecutionStatus
+  startedAt   DateTime        @db.Timestamptz(3)
+  completedAt DateTime?       @db.Timestamptz(3)
+  durationMs  Int?
+  summary     String          @db.Text
+  createdAt   DateTime        @default(now()) @db.Timestamptz(3)
+  workspace   Workspace       @relation(fields: [workspaceId], references: [id])
+  workflow    Workflow        @relation(fields: [workflowId, workspaceId], references: [id, workspaceId])
+  steps       ExecutionStep[]
+  exception   Exception?
+
+  @@unique([workspaceId, publicId])
+  @@unique([id, workflowId, workspaceId])
+  @@index([workflowId, startedAt])
+  @@index([workspaceId, startedAt])
+  @@index([status, startedAt])
+  @@map("executions")
+}
+  
+model ExecutionStep {
+  id          String              @id @default(uuid()) @db.Uuid
+  executionId String              @db.Uuid
+  stepKey     String              @db.VarChar(100)
+  position    Int
+  name        String              @db.VarChar(160)
+  description String              @db.Text
+  status      ExecutionStepStatus
+  durationMs  Int?
+  output      String?             @db.Text
+  execution   Execution           @relation(fields: [executionId], references: [id])
+
+  @@unique([executionId, position])
+  @@unique([executionId, stepKey])
+  @@map("execution_steps")
+}
+
+model Exception {
+  id                      String            @id @default(uuid()) @db.Uuid
+  workspaceId             String            @db.Uuid
+  workflowId              String            @db.Uuid
+  executionId             String            @db.Uuid
+  publicId                String            @db.VarChar(100)
+  title                   String            @db.VarChar(240)
+  description             String            @db.Text
+  severity                ExceptionSeverity
+  status                  ExceptionStatus   @default(Open)
+  assignedReviewer        String?           @db.VarChar(160)
+  detectedAt              DateTime          @default(now()) @db.Timestamptz(3)
+  resolvedAt              DateTime?         @db.Timestamptz(3)
+  confidenceScore         Decimal           @db.Decimal(3, 2)
+  originalCustomerMessage String            @db.Text
+  originalAiResponse      String            @db.Text
+  workspace               Workspace         @relation(fields: [workspaceId], references: [id])
+  workflow                Workflow          @relation(fields: [workflowId, workspaceId], references: [id, workspaceId])
+  execution               Execution         @relation(fields: [executionId, workflowId, workspaceId], references: [id, workflowId, workspaceId])
+  reviewDecision          ReviewDecision?
+
+  @@unique([workspaceId, publicId])
+  @@unique([executionId, workflowId, workspaceId])
+  @@index([workflowId, detectedAt])
+  @@index([workspaceId, status, severity])
+  @@index([detectedAt])
+  @@map("exceptions")
+}
+
+model ReviewDecision {
+  id                String             @id @default(uuid()) @db.Uuid
+  exceptionId       String             @unique @db.Uuid
+  decision          ReviewDecisionType
+  correctedResponse String             @db.Text
+  reviewerNotes     String             @db.Text
+  reviewerName      String             @db.VarChar(160)
+  reviewedAt        DateTime           @default(now()) @db.Timestamptz(3)
+  exception         Exception          @relation(fields: [exceptionId], references: [id])
+
+  @@map("review_decisions")
+}
+
+model WorkspacePreferences {
+  id                      String            @id @default(uuid()) @db.Uuid
+  workspaceId             String            @unique @db.Uuid
+  timeZone                String            @default("UTC") @db.VarChar(100)
+  dateFormat              String            @default("MM/DD/YYYY") @db.VarChar(20)
+  defaultPriority         ExceptionSeverity @default(High)
+  requireReviewerNotes    Boolean           @default(false)
+  showCompletedExceptions Boolean           @default(true)
+  notifyNewExceptions     Boolean           @default(true)
+  notifyFailedExecutions  Boolean           @default(true)
+  notifyReviewCompleted   Boolean           @default(true)
+  notifyDailySummary      Boolean           @default(false)
+  workspace               Workspace         @relation(fields: [workspaceId], references: [id])
+
+  @@map("workspace_preferences")
+}
