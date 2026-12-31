@@ -49,7 +49,9 @@ Run the seed explicitly from this directory:
 npm run db:seed
 ```
 
-Prisma 7 does not run seed scripts automatically. This seed creates the `flowguard-development` workspace, its four existing workflows, and default workspace preferences. It uses unique keys with upserts that do not update existing records, so repeated runs do not duplicate data or overwrite settings you have changed.
+Prisma 7 does not run seed scripts automatically. This seed creates or reuses the `flowguard-development` workspace, its four existing workflows, default workspace preferences, and the frontend's sample executions, steps, and exceptions. It does not create review decisions.
+
+The sample records use stable timestamps based on a fixed UTC reference time. Upserts use existing unique keys and do not update records that are already present. Before adding execution and exception data, the script checks that existing records have the expected workflow and execution relationships; conflicting records stop the transaction rather than being overwritten.
 
 Verify the records in PostgreSQL with Prisma Studio:
 
@@ -57,7 +59,7 @@ Verify the records in PostgreSQL with Prisma Studio:
 npx prisma studio
 ```
 
-Check `Workspace` for the `flowguard-development` slug and its related `Workflow` and `WorkspacePreferences` records. The seed does not create executions, execution steps, exceptions, or review decisions.
+Check `Workspace` for the `flowguard-development` slug and its related `Workflow` and `WorkspacePreferences` records. The seed creates the sample `Execution`, ordered `ExecutionStep`, and `Exception` records while preserving public IDs such as `RUN-84520` and `EX-2048`. Re-running the command does not create duplicates or overwrite existing records.
 
 ## Health check
 
