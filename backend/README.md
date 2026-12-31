@@ -19,7 +19,7 @@ The API uses these environment variables:
 | `NODE_ENV` | Runtime environment label | Not currently used by app behavior |
 | `DATABASE_URL` | PostgreSQL connection string used by Prisma | Not configured |
 
-The Prisma schema is in `prisma/schema.prisma`. It currently contains the PostgreSQL and client configuration; application models will be added as their data requirements are implemented. Generated client code is written to `src/generated/prisma/` and is ignored by Git. Both `npm run dev` and `npm run build` generate it automatically.
+The Prisma schema is in `prisma/schema.prisma`. Generated client code is written to `src/generated/prisma/` and is ignored by Git. Both `npm run dev` and `npm run build` generate it automatically.
 
 ## Database migrations
 
@@ -38,6 +38,26 @@ Other database commands:
 - `npm run db:migrate:deploy` applies existing migrations in a deployment environment; it does not create migrations.
 
 The Prisma CLI reads environment variables through `prisma.config.ts`. If `DATABASE_URL` is not set, client generation and the TypeScript build still work, but migration commands cannot connect to a database.
+
+## Development seed data
+
+Configure `.env` for a local development database. The seed refuses to run unless `NODE_ENV=development`, the PostgreSQL host is local (`localhost`, `127.0.0.1`, or `::1`), and the database name ends in `_dev` or `_development`. Never point a development seed at production.
+
+Run the seed explicitly from this directory:
+
+```powershell
+npm run db:seed
+```
+
+Prisma 7 does not run seed scripts automatically. This seed creates the `flowguard-development` workspace, its four existing workflows, and default workspace preferences. It uses unique keys with upserts that do not update existing records, so repeated runs do not duplicate data or overwrite settings you have changed.
+
+Verify the records in PostgreSQL with Prisma Studio:
+
+```powershell
+npx prisma studio
+```
+
+Check `Workspace` for the `flowguard-development` slug and its related `Workflow` and `WorkspacePreferences` records. The seed does not create executions, execution steps, exceptions, or review decisions.
 
 ## Health check
 
