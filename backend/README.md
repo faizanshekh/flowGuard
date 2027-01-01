@@ -65,6 +65,38 @@ Check `Workspace` for the `flowguard-development` slug and its related `Workflow
 
 `GET /api/v1/health` reports API status and database connectivity separately. It returns HTTP 200 when the database is connected. If `DATABASE_URL` is missing or the database cannot be reached, it returns HTTP 503 and reports the API as healthy with the database status as `not_configured` or `unavailable`.
 
+## Read-only API
+
+All endpoints use the seeded `flowguard-development` workspace. Route IDs are public IDs such as `RUN-84520` and `EX-2048`; internal database UUIDs are not used as API identifiers.
+
+### Endpoints
+
+- `GET /api/v1/workflows`
+- `GET /api/v1/workflows/:id`
+- `GET /api/v1/executions`
+- `GET /api/v1/executions/:id`
+- `GET /api/v1/exceptions`
+- `GET /api/v1/exceptions/:id`
+
+List responses use `{ "data": [...], "pagination": { "total", "page", "pageSize", "totalPages" } }`. Defaults are `page=1` and `pageSize=10`; page size must be between 1 and 100. Detail responses use `{ "data": {...} }`.
+
+List endpoints support `search`, `page`, `pageSize`, `sortBy`, and `sortOrder` (`asc` or `desc`). Executions additionally support `status` and `workflow`; exceptions support `status`, `workflow`, `severity`, and `assignment` (`Assigned` or `Unassigned`). Filter values match the frontend labels and workflow IDs; `All` is accepted as no filter.
+
+- Execution `sortBy`: `startedAt` or `durationMs` (default `startedAt`, descending).
+- Exception `sortBy`: `detectedAt`, `severity`, or `status` (default `detectedAt`, descending).
+- Workflow `sortBy`: `name` or `createdAt` (default `name`, descending).
+
+Example requests:
+
+```text
+GET http://localhost:4000/api/v1/executions?status=Needs%20review&workflow=refund-handling&page=1&pageSize=10&sortBy=startedAt&sortOrder=desc
+GET http://localhost:4000/api/v1/exceptions?severity=Critical&assignment=Assigned&search=refund
+GET http://localhost:4000/api/v1/executions/RUN-84520
+GET http://localhost:4000/api/v1/exceptions/EX-2048
+```
+
+Invalid query values return HTTP 400, unknown public IDs return HTTP 404, and unexpected errors return a generic HTTP 500 JSON response. List queries, counts, filters, and pagination are performed in PostgreSQL through Prisma.
+
 ## Production build
 
 - `npm run build` compiles TypeScript into `dist/`.

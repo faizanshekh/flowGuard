@@ -36,6 +36,8 @@ if (!localHosts.has(databaseUrl.hostname) || !isDevelopmentDatabase) {
 
 const adapter = new PrismaPg({ connectionString })
 const prisma = new PrismaClient({ adapter })
+
+// Use one fixed UTC reference so repeated seed runs create the same sample dates.
 const seedReferenceNow = Date.now()
 const stableSampleTime = Date.parse('2026-12-31T12:00:00.000Z')
 
@@ -112,6 +114,7 @@ async function seedDevelopmentData() {
     })
 
     for (const workflow of workflowDefaults) {
+      // Upsert finds by public ID and creates only when no matching row exists.
       await transaction.workflow.upsert({
         where: {
           workspaceId_publicId: {
@@ -264,6 +267,7 @@ async function seedDevelopmentData() {
             publicId: execution.id,
           },
         },
+        // Empty update settings protect existing records from being overwritten.
         update: {},
         create: {
           workspaceId: workspace.id,
