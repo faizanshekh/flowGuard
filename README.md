@@ -13,7 +13,7 @@ The prototype is useful for exploring how monitoring, exception review, executio
 
 ## Screenshots
 
-These screenshots were captured from the implemented application. The Audit History and updated Exception Queue screenshots show an approval recorded during the capture session. Review state is normally reset by refreshing the app.
+These screenshots were captured from the implemented application. The Audit History and updated Exception Queue screenshots show a saved approval from the development database.
 
 ### Overview Dashboard
 
@@ -66,7 +66,7 @@ These screenshots were captured from the implemented application. The Audit Hist
 
 - **Exception Queue:** backend search, severity, status, workflow, and reviewer filters; sorting and pagination.
 - **Exception Review Workspace:** compare the original customer message with the original AI response, edit a separate response, add reviewer notes, and save an approval or rejection to PostgreSQL.
-- **Review history:** the Exception Queue shows saved decisions; Audit History shows decisions made during the current app session and is not a complete historical audit trail.
+- **Review history:** the Exception Queue shows each exception's latest saved decision; Audit History shows persistent approval and rejection events made after audit history was added.
 
 ### Workspace experience
 
@@ -89,11 +89,11 @@ The charts are built with accessible HTML/SVG and CSS; the project does not use 
 
 ## Architecture
 
-`src/main.tsx` mounts the app. `src/app/App.tsx` provides the shared review and settings state, then starts the router. `src/app/router.tsx` maps URLs to page components inside the shared `AppLayout`. `src/api/` contains typed read-only API requests; the Express backend lives in `backend/`.
+`src/main.tsx` mounts the app. `src/app/App.tsx` provides the shared review and settings state, then starts the router. `src/app/router.tsx` maps URLs to page components inside the shared `AppLayout`. `src/api/` contains typed requests to the Express backend in `backend/`.
 
 Pages use reusable controls and surfaces from `src/components/ui/`. Feature-specific pieces live under `src/components/overview`, `src/components/exceptions`, and `src/components/analytics`. Remaining sample records and calculations live under `src/data/`; API contracts live under `src/api/`, and UI contracts live under `src/types/`.
 
-Review and settings state are held in React Context. A review decision updates the exception queue, global search, notifications, audit history, and analytics for the current session. Execution records connect to exceptions through `relatedExceptionId` and `executionId`.
+Review and settings state are held in React Context. A successfully saved review updates the current session's exception queue, global search, notifications, and analytics. Audit History reads persistent review events from the backend. Execution records connect to exceptions through `relatedExceptionId` and `executionId`.
 
 ```mermaid
 flowchart TD
@@ -105,12 +105,12 @@ flowchart TD
   Router --> Layout[AppLayout: sidebar, top bar, outlet]
   Layout --> Pages[Page components]
   Pages --> UI[Reusable UI components]
-  Pages --> API[Typed read-only API client]
+  Pages --> API[Typed API client]
   Pages --> Data[Sample data and calculations]
   API --> Backend[Express API]
   Backend --> Database[(PostgreSQL)]
   Review --> Queue[Exception Queue]
-  Review --> Audit[Audit History]
+  API --> Audit[Persistent Audit History]
   Review --> Analytics[Analytics]
   Review --> Search[Global search and notifications]
 ```
@@ -125,7 +125,7 @@ See [Architecture](docs/ARCHITECTURE.md) for the data flow and component respons
 2. Read the customer message and compare it with the original AI response, which incorrectly says the refund was processed.
 3. Edit the separate response so it does not claim that an unconfirmed refund occurred.
 4. Add a short reviewer note and approve or reject the edited response.
-5. Return to the queue and open **Audit History** to see the decision.
+5. Return to the queue and open **Audit History** to see the saved event and its status change.
 
 The decision and corrected response are saved to the development database. The current reviewer name is a demo value and is not verified by sign-in. Saving does not contact a customer or process a refund.
 
@@ -174,8 +174,8 @@ npm run preview
 ## Prototype limitations
 
 - Overview, analytics, global search, and notifications still use sample or browser-session data. Analytics reflects review decisions made during the current app session.
-- Review decisions are stored in PostgreSQL, but settings and Audit History remain session-based. One final decision is stored per exception; this is not a full audit trail.
-- The backend serves workflow, execution, and exception data and accepts review decisions in the development database. No authentication or live workflow ingestion is implemented.
+- Review decisions and their append-only audit events are stored in PostgreSQL. One current decision is stored per exception; audit events record review actions, not every business or system activity.
+- The backend serves workflow, execution, exception, and audit data and accepts review decisions in the development database. No authentication or live workflow ingestion is implemented.
 - No AI model or external workflow runs.
 - Approval does not send a customer message or perform a refund or other transaction.
 - Notifications are shown in the app only; no email, push, or external alert is sent.
@@ -185,7 +185,7 @@ FlowGuard demonstrates a frontend architecture and interaction flow. It is not a
 
 ## Possible future work
 
-Future work could add authentication and roles, incoming workflow events, a real AI integration, a complete audit history, external notifications, automated tests, and production monitoring. Those capabilities are not implemented here.
+Future work could add authentication and roles, incoming workflow events, a real AI integration, auditing for other business and system activities, external notifications, automated tests, and production monitoring. Those capabilities are not implemented here.
 
 ## Deployment
 

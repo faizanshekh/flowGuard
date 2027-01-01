@@ -8,11 +8,3 @@ export interface ExceptionReviewResult {
   reviewerName: string
   reviewedAt: string
 }
-
-export interface AuditEntry {
-  exceptionId: string
-  exceptionTitle: string
-  reviewerName: string
-  action: ReviewDecision
-  reviewedAt: string
-}

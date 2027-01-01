@@ -1,6 +1,7 @@
 import type {
   ApiException,
   ApiExceptionDetail,
+  ApiAuditEvent,
   ApiExecutionDetail,
   ApiExecutionSummary,
   ApiPage,
@@ -71,6 +72,7 @@ const executionStatuses = ['Successful', 'Failed', 'Needs review', 'Running'] as
 const stepStatuses = ['Successful', 'Failed', 'Needs review', 'Running', 'Skipped'] as const
 const exceptionStatuses = ['Open', 'In Review', 'Resolved', 'Rejected'] as const
 const severities = ['Critical', 'High', 'Medium', 'Low'] as const
+const auditEventTypes = ['ReviewApproved', 'ReviewRejected'] as const
 
 function oneOf<Value extends string>(
   value: unknown,
@@ -226,6 +228,35 @@ function parseReviewDecision(value: unknown): ApiReviewDecision {
   }
 }
 
+function parseAuditEvent(value: unknown): ApiAuditEvent {
+  if (!isRecord(value) || !isRecord(value.exception) || !isRecord(value.workflow) || !isRecord(value.execution)) {
+    throw new Error('The API returned an invalid audit event.')
+  }
+
+  return {
+    id: requiredString(value.id, 'audit event id'),
+    eventType: oneOf(value.eventType, auditEventTypes, 'audit event type'),
+    decision: oneOf(value.decision, ['Approved', 'Rejected'] as const, 'review decision'),
+    previousStatus: oneOf(value.previousStatus, exceptionStatuses, 'previous exception status'),
+    resultingStatus: oneOf(value.resultingStatus, exceptionStatuses, 'resulting exception status'),
+    reviewerName: requiredString(value.reviewerName, 'reviewer name'),
+    reviewerNotes: requiredString(value.reviewerNotes, 'reviewer notes'),
+    correctedResponse: requiredString(value.correctedResponse, 'corrected response'),
+    createdAt: requiredString(value.createdAt, 'audit event time'),
+    exception: {
+      id: requiredString(value.exception.id, 'exception id'),
+      title: requiredString(value.exception.title, 'exception title'),
+    },
+    workflow: {
+      id: requiredString(value.workflow.id, 'workflow id'),
+      name: requiredString(value.workflow.name, 'workflow name'),
+    },
+    execution: {
+      id: requiredString(value.execution.id, 'execution id'),
+    },
+  }
+}
+
 function buildUrl(path: string, query?: ListQuery): string {
   const url = new URL(`${apiBaseUrl}${path}`)
   if (query) {
@@ -293,6 +324,14 @@ export async function getExceptions(
 ): Promise<ApiPage<ApiException>> {
   const body = await readJson(buildUrl('/exceptions', query), signal)
   return parsePage(body, parseException)
+}
+
+export async function getAuditEvents(
+  query: ListQuery = {},
+  signal?: AbortSignal,
+): Promise<ApiPage<ApiAuditEvent>> {
+  const body = await readJson(buildUrl('/audit-events', query), signal)
+  return parsePage(body, parseAuditEvent)
 }
 
 export async function getException(id: string, signal?: AbortSignal): Promise<ApiExceptionDetail> {

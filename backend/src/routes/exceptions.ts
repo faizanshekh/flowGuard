@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import {
+  AuditEventType as PrismaAuditEventType,
   ExceptionStatus as PrismaExceptionStatus,
   ExecutionStatus as PrismaExecutionStatus,
   ExecutionStepStatus as PrismaExecutionStepStatus,
@@ -140,6 +141,23 @@ exceptionsRouter.put('/:id/review', async (request, response) => {
           : PrismaExceptionStatus.Rejected,
         assignedReviewer: input.reviewerName,
         resolvedAt: reviewedAt,
+      },
+    })
+
+    // The current review is updated on re-review, so each action gets its own history row.
+    await transaction.auditEvent.create({
+      data: {
+        workspaceId,
+        exceptionId: exception.id,
+        eventType: input.decision === 'Approved'
+          ? PrismaAuditEventType.ReviewApproved
+          : PrismaAuditEventType.ReviewRejected,
+        previousStatus: exception.status,
+        resultingStatus: updatedException.status,
+        reviewerName: input.reviewerName,
+        reviewerNotes: input.reviewerNotes,
+        correctedResponse: input.correctedResponse,
+        createdAt: reviewedAt,
       },
     })
 

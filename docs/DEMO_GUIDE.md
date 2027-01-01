@@ -33,7 +33,7 @@ Add a note such as “The source order does not confirm a completed refund.” T
 
 ### 2:50–3:25 — Show the updated queue and audit
 
-Return to **Exceptions** and point out that `EX-2048` now shows Resolved and the reviewer name. Open **Audit History** to show the saved decision and time. These changes exist in the current app session only.
+Return to **Exceptions** and point out that `EX-2048` now shows Resolved and the reviewer name. Open **Audit History** to show the saved decision, status change, and time. Review decisions and their audit events are stored in the local development database.
 
 ### 3:25–4:10 — Inspect the related execution
 
@@ -49,8 +49,8 @@ Open global search, enter `refund`, and show the exception, execution, and workf
 
 ### 5:40–6:15 — Close honestly
 
-“This is a frontend prototype: the sample records and decisions are in the browser, and there is no backend, authentication, connected AI, or live workflow. A next step would be to define an API and persistent review/audit model, then connect workflow events to it.”
+“This is a full-stack prototype: the seeded sample records, review decisions, and audit events use a local development database. The reviewer name is a demo value, and there is no authentication, connected AI, or live workflow ingestion. Settings and notifications are still local to the browser.”
 
 ## Resetting between demos
 
-Refresh the page to clear review decisions, settings changes, and notification read states. The app uses in-memory React Context, so a refresh restores the default sample session. If starting on a nested URL, the local Vite server should still load the app route; the repository also includes the Vercel SPA rewrite for a future deployment.
+Refresh the page to clear session-only settings changes and notification read states. Saved review decisions and audit events remain in the development database. If starting on a nested URL, the local Vite server should still load the app route; the repository also includes the Vercel SPA rewrite for a future deployment.

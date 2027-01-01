@@ -305,6 +305,10 @@ button { font: inherit; }
 .review-feedback { display: flex; align-items: flex-start; gap: 7px; margin: 12px 0 0; color: var(--fg-success); font-size: 12px; }
 .review-feedback svg { flex: 0 0 auto; }
 .audit-page { display: grid; min-width: 0; gap: 18px; }
+.audit-filter-card { display: grid; gap: 12px; }
+.audit-filters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.audit-filter-actions { display: flex; justify-content: flex-end; }
+.audit-result-count { margin: 0 0 12px; color: var(--fg-text-muted); font-size: 11px; }
 .audit-list { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
 .audit-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 16px; border-bottom: 1px solid var(--fg-border); padding: 14px 0; }
 .audit-list li:first-child { padding-top: 0; }
@@ -314,6 +318,10 @@ button { font: inherit; }
 .audit-list li span, .audit-list li a { color: var(--fg-text-muted); font-size: 11px; overflow-wrap: anywhere; }
 .audit-list li a { color: var(--fg-brand-hover); font-weight: 600; text-decoration: none; }
 .audit-list li a:hover { text-decoration: underline; }
+.audit-event-description, .audit-event-detail { margin: 3px 0 0; color: var(--fg-text-secondary); font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
+.audit-event-detail strong { font-size: 11px; }
+.audit-event-detail summary { color: var(--fg-brand-hover); cursor: pointer; font-weight: 600; }
+.audit-event-detail p { margin: 4px 0 0; white-space: pre-wrap; }
 
 /* Execution history and details */
 .execution-page, .execution-detail-page { display: grid; min-width: 0; gap: 18px; }
@@ -443,6 +451,7 @@ button { font: inherit; }
 }
 
 @media (max-width: 1100px) {
+  .audit-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .exception-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .exception-filters__controls { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .exception-filters__controls > .ui-field:first-child { grid-column: 1 / -1; }
@@ -483,4 +492,7 @@ button { font: inherit; }
   .exception-pagination__controls label { width: 100%; }
   .exception-detail-page .ui-page-header { align-items: flex-start; }
   .exception-detail__grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+}
+@media (max-width: 680px) {
+  .audit-filters { grid-template-columns: minmax(0, 1fr); }
 }

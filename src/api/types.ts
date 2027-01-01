@@ -63,6 +63,31 @@ export interface ApiReviewDecision {
   reviewedAt: string
 }
 
+export type ApiAuditEventType = 'ReviewApproved' | 'ReviewRejected'
+
+export interface ApiAuditEvent {
+  id: string
+  eventType: ApiAuditEventType
+  decision: ApiReviewDecision['decision']
+  previousStatus: ExceptionStatus
+  resultingStatus: ExceptionStatus
+  reviewerName: string
+  reviewerNotes: string
+  correctedResponse: string
+  createdAt: string
+  exception: {
+    id: string
+    title: string
+  }
+  workflow: {
+    id: string
+    name: string
+  }
+  execution: {
+    id: string
+  }
+}
+
 export interface ApiExceptionDetail extends ApiException {
   workflow: ApiWorkflow
   execution: ApiExecutionSummary & {
@@ -95,4 +120,8 @@ export interface ListQuery {
   severity?: string
   assignment?: string
   resolvedAfter?: string
+  eventType?: string
+  exception?: string
+  from?: string
+  to?: string
 }

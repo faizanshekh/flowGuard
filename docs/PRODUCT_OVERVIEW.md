@@ -27,7 +27,7 @@ The primary example user is an operations manager or reviewer responsible for ch
 - **Exception Review Workspace:** original input and output, a separate response field, reviewer notes, and decision actions.
 - **Executions:** searchable and filterable sample history, with a detail screen for execution steps and related exceptions.
 - **Analytics:** period-based summaries and workflow/exception observations calculated from sample records.
-- **Audit History:** decisions made in the current session.
+- **Audit History:** persistent review events, including status changes and reviewer notes.
 - **Settings:** workspace preferences, monitoring display preferences, review preferences, and notification preferences.
 - **Global search and notifications:** quick access to records and local sample notices.
 
@@ -35,8 +35,8 @@ The primary example user is an operations manager or reviewer responsible for ch
 
 The sample record `EX-2048` describes a customer who received the wrong product and asked for a refund. Its original AI response says, “Your refund has been successfully processed,” while the source record does not confirm that a refund occurred.
 
-A reviewer can replace that claim with a more careful response, add a note, and approve or reject the edited response. The app records the decision in the current session and reflects it in the queue, audit history, search, notifications, and analytics. It does not contact the customer or process a refund.
+A reviewer can replace that claim with a more careful response, add a note, and approve or reject the edited response. The backend saves the latest decision and exception status and appends a persistent audit event. The app does not contact the customer or process a refund.
 
 ## Current limitations
 
-FlowGuard uses local sample data. Review decisions, settings, and notification read states reset on refresh. There is no backend, database, authentication, live workflow, connected AI model, or external notification service. Analytics describe only the sample records. The app demonstrates frontend architecture and interaction flows, not production service behavior.
+FlowGuard uses seeded development data. Review decisions and audit events persist in PostgreSQL, but settings and notification read states reset on refresh. There is no authentication, live workflow, connected AI model, or external notification service. Analytics describe the sample records and current session. The app demonstrates a development workflow, not production service behavior.

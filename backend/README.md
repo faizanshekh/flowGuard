@@ -79,6 +79,7 @@ All endpoints use the seeded `flowguard-development` workspace. Route IDs are pu
 - `GET /api/v1/exceptions`
 - `GET /api/v1/exceptions/:id`
 - `PUT /api/v1/exceptions/:id/review`
+- `GET /api/v1/audit-events`
 
 List responses use `{ "data": [...], "pagination": { "total", "page", "pageSize", "totalPages" } }`. Defaults are `page=1` and `pageSize=10`; page size must be between 1 and 100. Detail responses use `{ "data": {...} }`.
 
@@ -87,6 +88,7 @@ List endpoints support `search`, `page`, `pageSize`, `sortBy`, and `sortOrder` (
 - Execution `sortBy`: `startedAt` or `durationMs` (default `startedAt`, descending).
 - Exception `sortBy`: `detectedAt`, `severity`, or `status` (default `detectedAt`, descending).
 - Workflow `sortBy`: `name` or `createdAt` (default `name`, descending).
+- Audit event `sortBy`: `createdAt`, `eventType`, or `exceptionId` (default `createdAt`, newest first).
 
 Example requests:
 
@@ -96,9 +98,12 @@ GET http://localhost:4000/api/v1/exceptions?severity=Critical&assignment=Assigne
 GET http://localhost:4000/api/v1/exceptions?status=Open,In%20Review&page=1&pageSize=10
 GET http://localhost:4000/api/v1/executions/RUN-84520
 GET http://localhost:4000/api/v1/exceptions/EX-2048
+GET http://localhost:4000/api/v1/audit-events?eventType=ReviewApproved&workflow=invoice-processing&from=2027-01-01
 ```
 
 Invalid query values return HTTP 400, unknown public IDs return HTTP 404, and unexpected errors return a generic HTTP 500 JSON response. List queries, counts, filters, and pagination are performed in PostgreSQL through Prisma.
+
+Audit history supports `search`, `eventType` (`ReviewApproved` or `ReviewRejected`), `exception` (an exception public ID), `workflow` (a workflow public ID), `from` and `to` (inclusive UTC calendar dates in `YYYY-MM-DD` format), `sortBy`, `sortOrder`, `page`, and `pageSize`. Unknown exception or workflow filter IDs and invalid date ranges return HTTP 400. Events include the status change, reviewer, saved notes and corrected response, exception, workflow, execution, and event time. They are ordered newest first by default.
 
 ### Save a review decision
 
@@ -116,9 +121,9 @@ Content-Type: application/json
 }
 ```
 
-The decision must be `Approved` or `Rejected`. An approval needs a non-empty corrected response; reviewer notes may be empty. The route updates the existing `ReviewDecision` row (one per exception) and the exception status, assigned reviewer, and resolution time in one database transaction. It does not change the original message, original AI response, severity, or execution relationship. Closed exceptions without a saved decision return HTTP 409; unknown exception IDs return HTTP 404; invalid input returns HTTP 400.
+The decision must be `Approved` or `Rejected`. An approval needs a non-empty corrected response; reviewer notes may be empty. In one database transaction, the route updates the current `ReviewDecision` row (one per exception), updates exception status and resolution information, and appends an `AuditEvent`. Re-reviewing an exception creates another event without changing earlier events. The event stores the status before and after the action and a copy of that action's notes and corrected response. The route does not change the original message, original AI response, severity, or execution relationship. Closed exceptions without a saved decision return HTTP 409; unknown exception IDs return HTTP 404; invalid input returns HTTP 400.
 
-The reviewer name comes from the frontend's current demo value. There is no authentication, so the API does not verify who submitted a decision. This single row stores the current final decision; it is not a complete review history or audit trail.
+Audit events can only be created by the review route; there are no API routes to edit or delete them. The reviewer name comes from the frontend's current demo value. There is no authentication, so the API does not verify who submitted a decision. `ReviewDecision` stores the latest decision, while `AuditEvent` preserves each review action performed after the audit feature was added. Earlier review rows are not backfilled because their previous exception status was not recorded.
 
 ## Production build
 
@@ -131,4 +136,4 @@ The reviewer name comes from the frontend's current demo value. There is no auth
 2. In the repository root, copy `.env.example` to `.env` and set `VITE_API_BASE_URL` if the backend uses a different address.
 3. Run `npm run dev` from the repository root and open the Vite URL, normally `http://localhost:5173`.
 
-The backend allows the origin in `FRONTEND_ORIGIN` (default `http://localhost:5173`). The frontend environment file contains only the API URL; never put database credentials in it. Execution and exception pages read from the API; review decisions are saved to the development database. Settings and the Audit History page remain local to the current browser session.
+The backend allows the origin in `FRONTEND_ORIGIN` (default `http://localhost:5173`). The frontend environment file contains only the API URL; never put database credentials in it. Execution, exception, and Audit History pages read from the development database; review decisions are saved there as well. Settings and notifications remain local to the current browser session.

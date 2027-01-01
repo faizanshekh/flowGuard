@@ -41,6 +41,11 @@ enum ReviewDecisionType {
   Rejected
 }
 
+enum AuditEventType {
+  ReviewApproved
+  ReviewRejected
+}
+
 model Workspace {
   id          String                @id @default(uuid()) @db.Uuid
   slug        String                @unique @db.VarChar(100)
@@ -52,6 +57,7 @@ model Workspace {
   executions  Execution[]
   exceptions  Exception[]
   preferences WorkspacePreferences?
+  auditEvents AuditEvent[]
 
   @@map("workspaces")
 }
@@ -98,7 +104,7 @@ model Execution {
   @@index([status, startedAt])
   @@map("executions")
 }
-  
+
 model ExecutionStep {
   id          String              @id @default(uuid()) @db.Uuid
   executionId String              @db.Uuid
@@ -136,9 +142,12 @@ model Exception {
   workflow                Workflow          @relation(fields: [workflowId, workspaceId], references: [id, workspaceId])
   execution               Execution         @relation(fields: [executionId, workflowId, workspaceId], references: [id, workflowId, workspaceId])
   reviewDecision          ReviewDecision?
+  auditEvents             AuditEvent[]
 
   @@unique([workspaceId, publicId])
   @@unique([executionId, workflowId, workspaceId])
+  // Audit events use both values to ensure an exception and event share a workspace.
+  @@unique([id, workspaceId])
   @@index([workflowId, detectedAt])
   @@index([workspaceId, status, severity])
   @@index([detectedAt])
@@ -156,6 +165,27 @@ model ReviewDecision {
   exception         Exception          @relation(fields: [exceptionId], references: [id])
 
   @@map("review_decisions")
+}
+
+model AuditEvent {
+  id                String          @id @default(uuid()) @db.Uuid
+  workspaceId       String          @db.Uuid
+  exceptionId       String          @db.Uuid
+  eventType         AuditEventType
+  previousStatus    ExceptionStatus
+  resultingStatus   ExceptionStatus
+  // Copy review details so each event remains readable after the latest review changes.
+  reviewerName      String          @db.VarChar(160)
+  reviewerNotes     String          @db.Text
+  correctedResponse String          @db.Text
+  createdAt         DateTime        @default(now()) @db.Timestamptz(3)
+  workspace         Workspace       @relation(fields: [workspaceId], references: [id])
+  exception         Exception       @relation(fields: [exceptionId, workspaceId], references: [id, workspaceId])
+
+  @@index([workspaceId, createdAt])
+  @@index([workspaceId, eventType, createdAt])
+  @@index([exceptionId, createdAt])
+  @@map("audit_events")
 }
 
 model WorkspacePreferences {

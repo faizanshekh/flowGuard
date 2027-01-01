@@ -37,20 +37,23 @@ Tailwind utilities handle many local layout and control styles. `src/index.css` 
 
 ### Review decisions
 
-`ReviewProvider` stores decisions in a `Record<string, ExceptionReviewResult>` keyed by exception ID. `ExceptionDetailsPage` validates the review action and calls `saveReview`. The context update causes pages that read reviews to render again:
+`ExceptionDetailsPage` sends review actions to `PUT /api/v1/exceptions/:id/review`. In one database transaction, the backend updates the latest `ReviewDecision`, updates the exception status, and appends an `AuditEvent`. The page updates session consumers only after the save succeeds. Audit History loads its records from `GET /api/v1/audit-events`.
 
 ```mermaid
 flowchart LR
-  Detail[Exception Review Workspace] -->|saveReview| Context[ReviewProvider in memory]
-  Context --> Queue[Exceptions derives Resolved or Rejected]
-  Context --> Audit[Audit History lists decisions]
+  Detail[Exception Review Workspace] -->|PUT review| API[Express API]
+  API -->|transaction: current decision, exception, new event| DB[(PostgreSQL)]
+  DB --> Queue[Exceptions reads saved status]
+  DB -->|GET audit events| Audit[Audit History]
+  Detail --> Context[ReviewProvider in memory]
+  Context --> Queue
   Context --> Analytics[Analytics recalculates review totals]
   Context --> Header[Search and notifications update]
 ```
 
-The original AI response remains part of the sample exception record. The editable corrected response and reviewer notes are stored in the review result, so the original is not overwritten. Approve/reject records a review outcome only. It does not send a message or perform a business transaction.
+The original AI response remains unchanged. Each audit event keeps a copy of that action's corrected response and reviewer notes so a later review cannot overwrite the earlier record. The current `ReviewDecision` represents the latest decision; earlier review rows were not backfilled because their prior exception status was not recorded. Approve/reject records a review outcome only. It does not send a message or perform a business transaction.
 
-Review data has no persistence layer. Refreshing the page recreates the providers and clears review decisions.
+Review decisions and audit events persist in the development database. The reviewer name is not authenticated. Session-based analytics, search, and notifications may still use the current React context.
 
 ### Settings
 
@@ -80,4 +83,4 @@ The shared layout uses a fixed desktop sidebar and a slide-in mobile navigation.
 
 ## Current boundaries
 
-There is no API or database layer, authentication, server-side rendering, external event ingestion, AI connection, automated test runner, or durable audit store. Those would need a separate design before this frontend could serve live operations.
+The development API and database cover workflows, executions, exceptions, review decisions, and review audit events. There is no authentication, server-side rendering, live workflow ingestion, AI connection, audit coverage for unrelated business/system activity, or automated test runner. The demo reviewer identity is not verified, and the development sample data is not a production feed.
