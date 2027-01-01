@@ -1,56 +1,77 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { AlertCircle, ListFilter } from 'lucide-react'
 import { Button, EmptyState, PageHeader } from '../components/ui'
+import { ApiDataState } from '../components/ui/ApiDataState'
+import { getExceptions, getWorkflows } from '../api/client'
 import { ExceptionFilters } from '../components/exceptions/ExceptionFilters'
 import { ExceptionSummaryCards } from '../components/exceptions/ExceptionSummaryCards'
 import { ExceptionTable, Pagination } from '../components/exceptions/ExceptionTable'
-import { exceptionRecords } from '../data/exceptions'
 import { useReviews } from '../context/useReviews'
 import { useSettings } from '../context/useSettings'
-import type { ExceptionFiltersState, ExceptionRecord, ExceptionSortField, SortDirection } from '../types/exceptions'
+import { useApiData } from '../hooks/useApiData'
+import type { ApiException } from '../api/types'
+import type { ExceptionFiltersState, ExceptionSortField, SortDirection } from '../types/exceptions'
 
 const initialFilters: ExceptionFiltersState = { search: '', status: 'All', severity: 'All', workflow: 'All', assignment: 'All' }
-const severityRank = { Critical: 4, High: 3, Medium: 2, Low: 1 }
-const statusRank = { Open: 4, 'In Review': 3, Resolved: 2, Rejected: 1 }
-
-function compareRecords(a: ExceptionRecord, b: ExceptionRecord, field: ExceptionSortField) {
-  if (field === 'detectedAt') return new Date(a.detectedAt).getTime() - new Date(b.detectedAt).getTime()
-  if (field === 'severity') return severityRank[a.severity] - severityRank[b.severity]
-  return statusRank[a.status] - statusRank[b.status]
-}
+const openStatuses = 'Open,In Review'
 
 export function ExceptionsPage() {
   const { reviews } = useReviews()
   const { settings } = useSettings()
-  const records = useMemo(() => exceptionRecords.map((record) => {
-    const review = reviews[record.id]
-    if (!review) return record
-    return { ...record, status: review.decision === 'Approved' ? 'Resolved' as const : 'Rejected' as const, assignedReviewer: review.reviewerName, resolvedAt: review.reviewedAt }
-  }), [reviews])
   const [filters, setFilters] = useState<ExceptionFiltersState>(initialFilters)
   const [sortField, setSortField] = useState<ExceptionSortField>('detectedAt')
   const [sortDirection, setSortDirection] = useState<SortDirection>('descending')
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
 
-  const filteredRecords = useMemo(() => {
-    const query = filters.search.trim().toLocaleLowerCase()
-    const matching = records.filter((record) => {
-      const matchesSearch = query === '' || [record.id, record.title, record.description, record.workflowName].some((value) => value.toLocaleLowerCase().includes(query))
-      const matchesStatus = filters.status === 'All' || record.status === filters.status
-      const matchesCompletedPreference = settings.review.showCompletedExceptions || filters.status !== 'All' || record.status === 'Open' || record.status === 'In Review'
-      const matchesSeverity = filters.severity === 'All' || record.severity === filters.severity
-      const matchesWorkflow = filters.workflow === 'All' || record.workflowId === filters.workflow
-      const matchesAssignment = filters.assignment === 'All' || (filters.assignment === 'Assigned' ? Boolean(record.assignedReviewer) : !record.assignedReviewer)
-      return matchesSearch && matchesStatus && matchesCompletedPreference && matchesSeverity && matchesWorkflow && matchesAssignment
-    })
-
-    return matching.sort((a, b) => compareRecords(a, b, sortField) * (sortDirection === 'ascending' ? 1 : -1))
-  }, [filters, records, settings.review.showCompletedExceptions, sortDirection, sortField])
-
-  const pageCount = Math.max(1, Math.ceil(filteredRecords.length / pageSize))
-  const currentPage = Math.min(page, pageCount)
-  const visibleRecords = useMemo(() => filteredRecords.slice((currentPage - 1) * pageSize, currentPage * pageSize), [currentPage, filteredRecords, pageSize])
+  const loadPage = useCallback(async (signal: AbortSignal) => {
+    const status = filters.status === 'All'
+      ? settings.review.showCompletedExceptions ? undefined : openStatuses
+      : filters.status
+    const todayStart = new Date()
+    todayStart.setHours(0, 0, 0, 0)
+    const [pageData, workflows, open, critical, unassigned, resolvedToday] = await Promise.all([
+      getExceptions({
+        search: filters.search,
+        status,
+        workflow: filters.workflow === 'All' ? undefined : filters.workflow,
+        severity: filters.severity === 'All' ? undefined : filters.severity,
+        assignment: filters.assignment === 'All' ? undefined : filters.assignment,
+        sortBy: sortField,
+        sortOrder: sortDirection === 'ascending' ? 'asc' : 'desc',
+        page,
+        pageSize,
+      }, signal),
+      getWorkflows({ pageSize: 100 }, signal),
+      getExceptions({ status: openStatuses, pageSize: 1 }, signal),
+      getExceptions({ status: openStatuses, severity: 'Critical', pageSize: 1 }, signal),
+      getExceptions({ status: openStatuses, assignment: 'Unassigned', pageSize: 1 }, signal),
+      getExceptions({ status: 'Resolved', resolvedAfter: todayStart.toISOString(), pageSize: 1 }, signal),
+    ])
+    return {
+      pageData,
+      workflows: workflows.data,
+      summary: {
+        open: open.pagination.total,
+        critical: critical.pagination.total,
+        unassigned: unassigned.pagination.total,
+        resolvedToday: resolvedToday.pagination.total,
+      },
+    }
+  }, [filters, page, pageSize, settings.review.showCompletedExceptions, sortDirection, sortField])
+  const request = useApiData(loadPage)
+  const result = request.status === 'success' ? request.data : null
+  const records = useMemo(() => (result?.pageData.data ?? []).map((record: ApiException) => {
+    const review = reviews[record.id]
+    if (!review) return record
+    return {
+      ...record,
+      status: review.decision === 'Approved' ? 'Resolved' as const : 'Rejected' as const,
+      assignedReviewer: review.reviewerName,
+      resolvedAt: review.reviewedAt,
+    }
+  }), [result, reviews])
+  const pagination = result?.pageData.pagination
 
   const updateFilters = (next: ExceptionFiltersState) => { setFilters(next); setPage(1) }
   const clearFilters = () => updateFilters(initialFilters)
@@ -63,13 +84,16 @@ export function ExceptionsPage() {
 
   return <div className="exceptions-page">
     <PageHeader title="Exceptions" description="Review unusual results and problems found in your AI workflows." breadcrumbs={[{ label: 'Workspace', href: '/' }, { label: 'Exceptions' }]} />
-    <p className="exceptions-context"><strong>{records.length} total records</strong><span> · Sample data for this workspace.</span></p>
-    {!settings.review.showCompletedExceptions && filters.status === 'All' && <p className="m-0 text-xs text-fg-muted">Completed exceptions are hidden by your Settings preference. Choose a specific status to view them.</p>}
-    <ExceptionSummaryCards records={records} />
-    <ExceptionFilters filters={filters} resultCount={filteredRecords.length} onChange={updateFilters} onClear={clearFilters} />
-    {visibleRecords.length > 0 ? <>
-      <ExceptionTable records={visibleRecords} sortField={sortField} sortDirection={sortDirection} onSort={changeSort} />
-      <Pagination page={currentPage} pageSize={pageSize} total={filteredRecords.length} onPageChange={setPage} onPageSizeChange={changePageSize} />
-    </> : <div className="min-w-0 overflow-hidden rounded-fg-lg border border-fg-border bg-white shadow-fg-sm"><EmptyState icon={<AlertCircle size={20} />} title="No exceptions match these filters" description="Try changing your search or filter selections to see more results." action={<Button variant="outline" size="sm" onClick={clearFilters} leadingIcon={<ListFilter size={14} />}>Clear filters</Button>} /></div>}
+    {request.status !== 'success' ? <ApiDataState state={request} loadingLabel="Loading exceptions from the backend…" /> : <>
+      <p className="exceptions-context"><strong>{result?.pageData.pagination.total ?? 0} matching records</strong><span> · Read-only records from the development workspace.</span></p>
+      {!settings.review.showCompletedExceptions && filters.status === 'All' && <p className="m-0 text-xs text-fg-muted">Completed exceptions are hidden by your Settings preference. Choose a specific status to view them.</p>}
+      <ExceptionSummaryCards records={records} metrics={result?.summary} />
+      <p className="m-0 text-[11px] text-fg-muted">Summary counts and filters use database records. Session-only review decisions appear in the list but do not change saved data, counts, or filters.</p>
+      <ExceptionFilters filters={filters} resultCount={result?.pageData.pagination.total ?? 0} workflows={result?.workflows ?? []} onChange={updateFilters} onClear={clearFilters} />
+      {records.length > 0 ? <>
+        <ExceptionTable records={records} sortField={sortField} sortDirection={sortDirection} onSort={changeSort} />
+        <Pagination page={pagination?.page ?? page} pageSize={pageSize} total={pagination?.total ?? 0} onPageChange={setPage} onPageSizeChange={changePageSize} />
+      </> : <div className="min-w-0 overflow-hidden rounded-fg-lg border border-fg-border bg-white shadow-fg-sm"><EmptyState icon={<AlertCircle size={20} />} title="No exceptions match these filters" description="Try changing your search or filter selections to see more results." action={<Button variant="outline" size="sm" onClick={clearFilters} leadingIcon={<ListFilter size={14} />}>Clear filters</Button>} /></div>}
+    </>}
   </div>
 }

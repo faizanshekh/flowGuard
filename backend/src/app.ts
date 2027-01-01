@@ -7,6 +7,25 @@ import { workflowsRouter } from './routes/workflows.js'
 
 export const app = express()
 
+// Allow requests from the local Vite app without opening the API to every website.
+app.use((request, response, next) => {
+  const origin = request.get('Origin')
+  const frontendOrigin = process.env.FRONTEND_ORIGIN ?? 'http://localhost:5173'
+
+  if (origin === frontendOrigin) {
+    response.header('Access-Control-Allow-Origin', frontendOrigin)
+    response.header('Vary', 'Origin')
+    response.header('Access-Control-Allow-Methods', 'GET, OPTIONS')
+    response.header('Access-Control-Allow-Headers', 'Accept, Content-Type')
+  }
+
+  if (request.method === 'OPTIONS') {
+    return origin === frontendOrigin ? response.sendStatus(204) : response.sendStatus(403)
+  }
+
+  next()
+})
+
 app.use(express.json())
 
 app.get('/api/v1/health', async (_request, response) => {

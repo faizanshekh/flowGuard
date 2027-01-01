@@ -108,6 +108,32 @@ export function parseOptionalFilter<Value extends string>(
   return value as Value
 }
 
+export function parseOptionalFilters<Value extends string>(
+  params: URLSearchParams,
+  name: string,
+  allowedValues: readonly Value[],
+): Value[] | undefined {
+  const value = params.get(name)
+  if (value === null) {
+    return undefined
+  }
+
+  const values = value.split(',').map((item) => item.trim())
+  if (values.some((item) => item === '')) {
+    throw new HttpError(400, `Query parameter "${name}" contains an empty value.`)
+  }
+
+  if (values.length === 1 && values[0] === 'All') {
+    return undefined
+  }
+
+  if (values.includes('All') || values.some((item) => !allowedValues.includes(item as Value))) {
+    throw new HttpError(400, `Invalid ${name} value "${value}".`)
+  }
+
+  return [...new Set(values)] as Value[]
+}
+
 export function getPagination(total: number, requestedPage: number, pageSize: number) {
   // Moving past the last page should show the last available page instead of an empty page.
   const totalPages = Math.ceil(total / pageSize)

@@ -1,9 +1,11 @@
+import { useCallback } from 'react'
 import { ArrowLeft, CircleCheck, CircleDashed, CircleX, Clock3, FileText, Workflow } from 'lucide-react'
 import { Link, useParams } from 'react-router'
 import { Badge, Card, EmptyState, PageHeader } from '../components/ui'
+import { ApiDataState } from '../components/ui/ApiDataState'
+import { getExecution } from '../api/client'
 import { useReviews } from '../context/useReviews'
-import { executionRecords } from '../data/executions'
-import { exceptionRecords } from '../data/exceptions'
+import { useApiData } from '../hooks/useApiData'
 import type { ExecutionStepStatus } from '../types/executions'
 
 const statusVariant = { Successful: 'success', Failed: 'error', 'Needs review': 'warning', Running: 'info' } as const
@@ -16,15 +18,22 @@ function formatDuration(value: number | null) {
 
 export function ExecutionDetailsPage() {
   const { executionId } = useParams<{ executionId: string }>()
-  const record = executionRecords.find((item) => item.id === executionId)
+  const loadExecution = useCallback((signal: AbortSignal) => getExecution(executionId ?? '', signal), [executionId])
+  const request = useApiData(loadExecution)
   const { reviews } = useReviews()
+  const record = request.status === 'success' ? request.data : null
 
-  if (!record) return <section className="execution-detail-page">
-    <PageHeader title="Execution not found" breadcrumbs={[{ label: 'Workspace', href: '/' }, { label: 'Executions', href: '/executions' }, { label: 'Not found' }]} />
-    <div className="min-w-0 overflow-hidden rounded-fg-lg border border-fg-border bg-white shadow-fg-sm"><EmptyState icon={<FileText size={20} />} title="We couldn't find that execution" description={`No execution with ID ${executionId ?? 'unknown'} exists in the sample history.`} action={<Link className="inline-flex min-h-8 items-center justify-center gap-2 rounded-fg-md border border-fg-border-strong bg-white px-2.5 text-xs font-semibold text-fg-primary hover:bg-fg-surface-muted" to="/executions"><ArrowLeft size={14} /> Back to Executions</Link>} /></div>
+  if (request.status === 'loading' || request.status === 'error' && request.httpStatus !== 404) return <section className="execution-detail-page">
+    <PageHeader title={executionId ?? 'Execution'} breadcrumbs={[{ label: 'Workspace', href: '/' }, { label: 'Executions', href: '/executions' }, { label: executionId ?? 'Details' }]} />
+    <ApiDataState state={request} loadingLabel="Loading execution from the backend…" />
   </section>
 
-  const exception = record.relatedExceptionId ? exceptionRecords.find((item) => item.id === record.relatedExceptionId) : undefined
+  if (request.status === 'error' || !record) return <section className="execution-detail-page">
+    <PageHeader title="Execution not found" breadcrumbs={[{ label: 'Workspace', href: '/' }, { label: 'Executions', href: '/executions' }, { label: 'Not found' }]} />
+    <div className="min-w-0 overflow-hidden rounded-fg-lg border border-fg-border bg-white shadow-fg-sm"><EmptyState icon={<FileText size={20} />} title="We couldn't find that execution" description={`No execution with ID ${executionId ?? 'unknown'} exists in the development workspace.`} action={<Link className="inline-flex min-h-8 items-center justify-center gap-2 rounded-fg-md border border-fg-border-strong bg-white px-2.5 text-xs font-semibold text-fg-primary hover:bg-fg-surface-muted" to="/executions"><ArrowLeft size={14} /> Back to Executions</Link>} /></div>
+  </section>
+
+  const exception = record.relatedException
   const review = exception ? reviews[exception.id] : undefined
   const exceptionStatus = review ? review.decision === 'Approved' ? 'Resolved' : 'Rejected' : exception?.status
 
@@ -40,7 +49,7 @@ export function ExecutionDetailsPage() {
     </section>
 
     <div className="execution-detail__layout">
-      <Card title="Execution steps" description="The steps shown here are sample workflow history, not live activity.">
+      <Card title="Execution steps" description="These steps are read-only records from the development workspace.">
         <ol className="execution-timeline">
           {record.steps.map((step, index) => <li className={`execution-timeline__step execution-timeline__step--${step.status.toLowerCase().replaceAll(' ', '-')}`} key={step.id}>
             <div className="execution-timeline__marker" aria-hidden="true">{step.status === 'Successful' ? <CircleCheck size={17} /> : step.status === 'Failed' ? <CircleX size={17} /> : step.status === 'Running' ? <CircleDashed size={17} /> : <Clock3 size={17} />}</div>
@@ -56,13 +65,13 @@ export function ExecutionDetailsPage() {
       <aside className="execution-detail__aside">
         <Card title={record.status === 'Failed' ? 'What went wrong' : record.status === 'Needs review' ? 'Why this needs review' : 'Execution summary'}>
           <p className={`execution-detail__summary-copy${record.status === 'Failed' ? ' execution-detail__summary-copy--error' : ''}`}>{record.summary}</p>
-          {record.relatedExceptionId && exception && <div className="execution-related-exception">
+          {exception && <div className="execution-related-exception">
             <span>Related exception</span>
             <Link to={`/exceptions/${exception.id}`}><strong>{exception.title}</strong><span>{exception.id} · {exceptionStatus}</span></Link>
           </div>}
-          {!record.relatedExceptionId && <p className="execution-detail__no-exception">No exception was created for this execution.</p>}
+          {!exception && <p className="execution-detail__no-exception">No exception was created for this execution.</p>}
         </Card>
-        <p className="execution-detail__sample-note">This is sample history. Viewing an execution does not start or change a workflow.</p>
+        <p className="execution-detail__sample-note">Viewing an execution does not start or change a workflow.</p>
       </aside>
     </div>
   </section>

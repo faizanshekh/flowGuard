@@ -2,7 +2,7 @@
 
 ## Prerequisites and setup
 
-Use Node.js `^20.19.0` or `>=22.12.0` and npm. The Node range follows the Vite version installed in this repository.
+Use Node.js `^20.19.0` or `>=22.12.0` and npm. The Node range follows the Vite version installed in this repository. The backend also requires a local PostgreSQL development database.
 
 ```bash
 git clone <your-repository-url>
@@ -11,7 +11,7 @@ npm install
 npm run dev
 ```
 
-Vite prints the local address. There are no environment variables required by the current app.
+Vite prints the local address. The frontend reads `VITE_API_BASE_URL` from the root `.env` file. Copy `.env.example` to `.env`; its default points to the local backend. Database credentials belong only in `backend/.env`.
 
 ## Useful commands
 
@@ -23,6 +23,25 @@ Vite prints the local address. There are no environment variables required by th
 | `npm run preview` | Serves the built `dist/` app locally. |
 
 There is no test script or test framework configured at this time.
+
+## Run with the backend
+
+Configure `backend/.env` using `backend/.env.example`, then start the backend in one terminal:
+
+```powershell
+Set-Location backend
+npm install
+npm run dev
+```
+
+In a second terminal, from the repository root, configure the frontend API URL and start Vite:
+
+```powershell
+Copy-Item .env.example .env
+npm run dev
+```
+
+The backend listens on port `4000` by default and allows the Vite origin `http://localhost:5173`. Change `FRONTEND_ORIGIN` in `backend/.env` if Vite uses another port. The backend must be connected to the seeded development database for workflow, execution, and exception pages to load.
 
 ## Where to look first
 
@@ -53,7 +72,7 @@ When importing the repository into Vercel, use:
 - Build command: `npm run build`
 - Output directory: `dist`
 - Root directory: the folder containing this `package.json`
-- Environment variables: none for the current prototype
+- Set `VITE_API_BASE_URL` to the deployed API URL ending in `/api/v1`; keep database credentials out of frontend variables.
 
 After deploying, open `/`, `/exceptions/EX-2048`, `/executions/RUN-90005`, `/analytics`, and `/settings` directly, then refresh each page. The route fallback is configured in the repository, but no deployment has been created or verified from here.
 

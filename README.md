@@ -3,7 +3,7 @@
 **AI Automation Monitoring & Exception Review**<br>
 *Monitor AI workflows. Review exceptions. Keep humans in control.*
 
-FlowGuard is a frontend prototype for operations teams that use automated workflows. It gives a team a place to inspect workflow runs, find uncertain or incorrect results, and record a human review decision.
+FlowGuard is a human-in-the-loop workflow monitoring prototype. Its React frontend reads workflow, execution, and exception records from a local Express and PostgreSQL backend. Some overview and workspace features still use sample or browser-session data.
 
 ## Why FlowGuard
 
@@ -58,14 +58,14 @@ These screenshots were captured from the implemented application. The Audit Hist
 ### Monitoring and visibility
 
 - **Overview:** period-based sample totals, execution outcomes, workflow summaries, recent activity, and exceptions needing attention.
-- **Execution History:** search, status and workflow filters, sorting, pagination, and responsive execution cards.
-- **Execution Details:** sample execution steps, outcome, duration, and a link to a related exception when one exists.
+- **Execution History:** backend search, status and workflow filters, sorting, pagination, and responsive execution cards.
+- **Execution Details:** backend execution steps, outcome, duration, and a link to a related exception when one exists.
 - **Analytics:** date-range metrics and charts calculated from the available execution and exception records.
 
 ### Exception management
 
-- **Exception Queue:** search, severity, status, workflow, and reviewer filters; sorting and pagination.
-- **Exception Review Workspace:** compare the original customer message with the original AI response, edit a separate response, add reviewer notes, and approve or reject.
+- **Exception Queue:** backend search, severity, status, workflow, and reviewer filters; sorting and pagination.
+- **Exception Review Workspace:** compare the original customer message with the original AI response, edit a separate response, add reviewer notes, and record a session-only approval or rejection.
 - **Review history:** see decisions in the Exception Queue and Audit History during the current app session.
 
 ### Workspace experience
@@ -83,14 +83,15 @@ These screenshots were captured from the implemented application. The Audit Hist
 - React Router 8
 - Lucide React icons
 - Oxlint for lint checks
+- Express and TypeScript backend with Prisma and PostgreSQL for read-only workflow records
 
 The charts are built with accessible HTML/SVG and CSS; the project does not use a charting package.
 
 ## Architecture
 
-`src/main.tsx` mounts the app. `src/app/App.tsx` provides the shared review and settings state, then starts the router. `src/app/router.tsx` maps URLs to page components inside the shared `AppLayout`.
+`src/main.tsx` mounts the app. `src/app/App.tsx` provides the shared review and settings state, then starts the router. `src/app/router.tsx` maps URLs to page components inside the shared `AppLayout`. `src/api/` contains typed read-only API requests; the Express backend lives in `backend/`.
 
-Pages use reusable controls and surfaces from `src/components/ui/`. Feature-specific pieces live under `src/components/overview`, `src/components/exceptions`, and `src/components/analytics`. Sample records and calculations live under `src/data/`; TypeScript contracts live under `src/types/`.
+Pages use reusable controls and surfaces from `src/components/ui/`. Feature-specific pieces live under `src/components/overview`, `src/components/exceptions`, and `src/components/analytics`. Remaining sample records and calculations live under `src/data/`; API contracts live under `src/api/`, and UI contracts live under `src/types/`.
 
 Review and settings state are held in React Context. A review decision updates the exception queue, global search, notifications, audit history, and analytics for the current session. Execution records connect to exceptions through `relatedExceptionId` and `executionId`.
 
@@ -104,7 +105,10 @@ flowchart TD
   Router --> Layout[AppLayout: sidebar, top bar, outlet]
   Layout --> Pages[Page components]
   Pages --> UI[Reusable UI components]
+  Pages --> API[Typed read-only API client]
   Pages --> Data[Sample data and calculations]
+  API --> Backend[Express API]
+  Backend --> Database[(PostgreSQL)]
   Review --> Queue[Exception Queue]
   Review --> Audit[Audit History]
   Review --> Analytics[Analytics]
@@ -127,7 +131,7 @@ The decision is recorded only in the current browser session. It does not contac
 
 ### Investigate an execution
 
-1. Open **Executions** and search for `RUN-84520` (the sample execution linked to `EX-2048`).
+1. Open **Executions** and search for `RUN-84520` (the execution linked to `EX-2048` in the development database).
 2. Open its details to inspect the sample workflow steps and outcome.
 3. Follow the related exception link to return to the review record.
 
@@ -137,7 +141,7 @@ The decision is recorded only in the current browser session. It does not contac
 2. Change the date range to see the metrics and charts recalculate from records available in that period.
 3. Compare workflow performance, exception status, severity, and the plain-English observations.
 
-Wider periods do not invent missing history. Overview totals are separate sample aggregates; the detail pages show the sample records available in their lists.
+Wider periods do not invent missing history. Overview totals are separate sample aggregates; the execution and exception pages show records available in the development database.
 
 ## Run locally
 
@@ -155,7 +159,7 @@ npm install
 npm run dev
 ```
 
-Open the local URL printed by Vite, normally `http://localhost:5173`.
+To load backend records, first configure and start the backend using [backend/README.md](backend/README.md). Copy `.env.example` to `.env` in the repository root; its default API URL is `http://localhost:4000/api/v1`. Then open the local URL printed by Vite, normally `http://localhost:5173`.
 
 ### Build and check
 
@@ -169,9 +173,9 @@ npm run preview
 
 ## Prototype limitations
 
-- Pages use local sample records, not data from a business.
-- Review decisions, settings, notification read states, and related interactions live in browser memory and reset after refresh.
-- No backend, database, or authentication is connected.
+- Overview, analytics, audit history, global search, and notifications still use sample or browser-session data.
+- Review decisions and settings remain in browser memory; review actions are not written to PostgreSQL.
+- The backend serves read-only workflow, execution, and exception data from the development database. No authentication or live workflow ingestion is implemented.
 - No AI model or external workflow runs.
 - Approval does not send a customer message or perform a refund or other transaction.
 - Notifications are shown in the app only; no email, push, or external alert is sent.

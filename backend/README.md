@@ -17,6 +17,7 @@ The API uses these environment variables:
 | --- | --- | --- |
 | `PORT` | Local HTTP port | `4000` |
 | `NODE_ENV` | Runtime environment label | Not currently used by app behavior |
+| `FRONTEND_ORIGIN` | Browser origin allowed to call this API | `http://localhost:5173` |
 | `DATABASE_URL` | PostgreSQL connection string used by Prisma | Not configured |
 
 The Prisma schema is in `prisma/schema.prisma`. Generated client code is written to `src/generated/prisma/` and is ignored by Git. Both `npm run dev` and `npm run build` generate it automatically.
@@ -80,7 +81,7 @@ All endpoints use the seeded `flowguard-development` workspace. Route IDs are pu
 
 List responses use `{ "data": [...], "pagination": { "total", "page", "pageSize", "totalPages" } }`. Defaults are `page=1` and `pageSize=10`; page size must be between 1 and 100. Detail responses use `{ "data": {...} }`.
 
-List endpoints support `search`, `page`, `pageSize`, `sortBy`, and `sortOrder` (`asc` or `desc`). Executions additionally support `status` and `workflow`; exceptions support `status`, `workflow`, `severity`, and `assignment` (`Assigned` or `Unassigned`). Filter values match the frontend labels and workflow IDs; `All` is accepted as no filter.
+List endpoints support `search`, `page`, `pageSize`, `sortBy`, and `sortOrder` (`asc` or `desc`). Executions additionally support `status` and `workflow`; exceptions support `status`, `workflow`, `severity`, `assignment` (`Assigned` or `Unassigned`), and `resolvedAfter` (an ISO date/time). Exception status accepts a comma-separated list, such as `status=Open,In%20Review`. Filter values match the frontend labels and workflow IDs; `All` is accepted as no filter.
 
 - Execution `sortBy`: `startedAt` or `durationMs` (default `startedAt`, descending).
 - Exception `sortBy`: `detectedAt`, `severity`, or `status` (default `detectedAt`, descending).
@@ -91,6 +92,7 @@ Example requests:
 ```text
 GET http://localhost:4000/api/v1/executions?status=Needs%20review&workflow=refund-handling&page=1&pageSize=10&sortBy=startedAt&sortOrder=desc
 GET http://localhost:4000/api/v1/exceptions?severity=Critical&assignment=Assigned&search=refund
+GET http://localhost:4000/api/v1/exceptions?status=Open,In%20Review&page=1&pageSize=10
 GET http://localhost:4000/api/v1/executions/RUN-84520
 GET http://localhost:4000/api/v1/exceptions/EX-2048
 ```
@@ -101,3 +103,11 @@ Invalid query values return HTTP 400, unknown public IDs return HTTP 404, and un
 
 - `npm run build` compiles TypeScript into `dist/`.
 - `npm start` runs the compiled server.
+
+## Run the frontend and backend together
+
+1. Configure `backend/.env` for your local PostgreSQL database and run the backend from `backend/` with `npm run dev`.
+2. In the repository root, copy `.env.example` to `.env` and set `VITE_API_BASE_URL` if the backend uses a different address.
+3. Run `npm run dev` from the repository root and open the Vite URL, normally `http://localhost:5173`.
+
+The backend allows the origin in `FRONTEND_ORIGIN` (default `http://localhost:5173`). The frontend environment file contains only the API URL; never put database credentials in it. Execution and exception pages use the read-only API. Review decisions and settings remain local to the current browser session.

@@ -1,8 +1,12 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ChevronDown, ChevronRight, Settings2 } from 'lucide-react'
 import { Badge, Button, Card, Input, PageHeader, Select, Textarea } from '../components/ui'
+import { ApiDataState } from '../components/ui/ApiDataState'
+import { getWorkflow, getWorkflows } from '../api/client'
 import { useSettings } from '../context/useSettings'
+import { useApiData } from '../hooks/useApiData'
+import type { ApiWorkflow } from '../api/types'
 import { workflowSettingsCatalog, timeZoneOptions, dateFormatOptions } from '../data/settings'
 import { exceptionRecords } from '../data/exceptions'
 import type { ExceptionSeverity, ExceptionWorkflowId } from '../types/exceptions'
@@ -28,6 +32,13 @@ export function SettingsPage() {
   const [workspaceDraft, setWorkspaceDraft] = useState<WorkspaceSettings>(settings.workspace)
   const [expandedWorkflow, setExpandedWorkflow] = useState<ExceptionWorkflowId | null>(null)
   const [feedback, setFeedback] = useState('')
+  const loadWorkflows = useCallback((signal: AbortSignal) => getWorkflows({ pageSize: 100 }, signal), [])
+  const workflowsRequest = useApiData(loadWorkflows)
+  const loadWorkflowDetails = useCallback(
+    (signal: AbortSignal) => expandedWorkflow ? getWorkflow(expandedWorkflow, signal) : Promise.resolve(null),
+    [expandedWorkflow],
+  )
+  const workflowDetailsRequest = useApiData(loadWorkflowDetails)
 
   const changeWorkspace = <Key extends keyof WorkspaceSettings>(key: Key, value: WorkspaceSettings[Key]) => {
     setWorkspaceDraft((current) => ({ ...current, [key]: value }))
@@ -75,9 +86,9 @@ export function SettingsPage() {
       </form>
     </Card>
 
-    <Card title="Workflow monitoring" description="Choose which sample workflows FlowGuard should mark as monitored in this prototype.">
-      <div className="grid min-w-0 gap-3">
-        {workflowSettingsCatalog.map((workflow) => {
+    <Card title="Workflow monitoring" description="Workflow details come from the development workspace. Monitoring controls remain local to this prototype.">
+      {workflowsRequest.status !== 'success' ? <ApiDataState state={workflowsRequest} loadingLabel="Loading workflows from the backend…" /> : <div className="grid min-w-0 gap-3">
+        {workflowsRequest.data.data.filter(isWorkflowId).map((workflow) => {
           const enabled = settings.workflowMonitoring[workflow.id]
           const isExpanded = expandedWorkflow === workflow.id
           const observedSeverities = severitySummary(workflow.id)
@@ -94,13 +105,14 @@ export function SettingsPage() {
                 {isExpanded ? 'Hide configuration' : 'View configuration'}
               </Button>
             </div>
-            {isExpanded && <div className="mt-2 grid gap-2 rounded-fg-md bg-fg-surface-muted p-3 text-xs leading-relaxed text-fg-secondary">
-              <p className="m-0"><strong className="text-fg-primary">Monitoring state:</strong> {enabled ? 'This workflow is marked as monitored.' : 'This workflow is marked as not monitored.'} The setting changes only this prototype’s configuration display; sample execution and exception records remain unchanged.</p>
-              <p className="m-0"><strong className="text-fg-primary">Severity levels in sample exceptions:</strong> {observedSeverities.length ? observedSeverities.join(', ') : 'No sample exceptions'}. These are existing record values, not a configurable threshold.</p>
+            {isExpanded && <div className="mt-2">
+              {workflowDetailsRequest.status === 'success' && workflowDetailsRequest.data
+                ? <WorkflowDetails workflow={workflowDetailsRequest.data} enabled={enabled} observedSeverities={observedSeverities} />
+                : <ApiDataState state={workflowDetailsRequest} loadingLabel="Loading workflow details…" />}
             </div>}
           </article>
         })}
-      </div>
+      </div>}
     </Card>
 
     <div className="grid min-w-0 gap-4 xl:grid-cols-2">
@@ -121,5 +133,18 @@ export function SettingsPage() {
         </div>
       </Card>
     </div>
+  </div>
+}
+
+function isWorkflowId(workflow: ApiWorkflow): workflow is ApiWorkflow & { id: ExceptionWorkflowId } {
+  return workflowSettingsCatalog.some((knownWorkflow) => knownWorkflow.id === workflow.id)
+}
+
+function WorkflowDetails({ workflow, enabled, observedSeverities }: { workflow: ApiWorkflow; enabled: boolean; observedSeverities: ExceptionSeverity[] }) {
+  return <div className="grid gap-2 rounded-fg-md bg-fg-surface-muted p-3 text-xs leading-relaxed text-fg-secondary">
+    <p className="m-0"><strong className="text-fg-primary">Workflow description:</strong> {workflow.description}</p>
+    <p className="m-0"><strong className="text-fg-primary">Database monitoring default:</strong> {workflow.monitoringEnabled === undefined ? 'Not provided' : workflow.monitoringEnabled ? 'On' : 'Off'}. This is read-only.</p>
+    <p className="m-0"><strong className="text-fg-primary">Local monitoring state:</strong> {enabled ? 'On' : 'Off'}. Changing this display setting does not change a backend workflow.</p>
+    <p className="m-0"><strong className="text-fg-primary">Severity levels in existing sample exceptions:</strong> {observedSeverities.length ? observedSeverities.join(', ') : 'No sample exceptions'}. These are existing record values, not a configurable threshold.</p>
   </div>
 }

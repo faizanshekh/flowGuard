@@ -7,7 +7,7 @@ import {
 import type { Prisma } from '../generated/prisma/client.js'
 import { HttpError } from '../middleware/httpError.js'
 import { getDevelopmentWorkspaceId, getPrismaClient } from '../services/apiDatabase.js'
-import { getPagination, parseListQuery, parseOptionalFilter } from '../validation/listQuery.js'
+import { getPagination, parseListQuery, parseOptionalFilter, parseOptionalFilters } from '../validation/listQuery.js'
 
 const exceptionStatuses = ['All', 'Open', 'In Review', 'Resolved', 'Rejected'] as const
 const exceptionSeverities = ['All', 'Critical', 'High', 'Medium', 'Low'] as const
@@ -29,11 +29,11 @@ export const exceptionsRouter = Router()
 exceptionsRouter.get('/', async (request, response) => {
   const query = parseListQuery(
     request,
-    ['status', 'workflow', 'severity', 'assignment'],
+    ['status', 'workflow', 'severity', 'assignment', 'resolvedAfter'],
     ['detectedAt', 'severity', 'status'] as const,
     'detectedAt',
   )
-  const selectedStatus = parseOptionalFilter(query.params, 'status', exceptionStatuses)
+  const selectedStatuses = parseOptionalFilters(query.params, 'status', exceptionStatuses)
   const selectedWorkflow = parseOptionalFilter(query.params, 'workflow')
   const selectedSeverity = parseOptionalFilter(query.params, 'severity', exceptionSeverities)
   const selectedAssignment = parseOptionalFilter(
@@ -41,7 +41,24 @@ exceptionsRouter.get('/', async (request, response) => {
     'assignment',
     ['All', 'Assigned', 'Unassigned'] as const,
   )
-  const status = selectedStatus === 'All' ? undefined : selectedStatus
+  const resolvedAfterValue = query.params.get('resolvedAfter')
+  let resolvedAfter: Date | undefined
+  if (resolvedAfterValue !== null) {
+    if (!resolvedAfterValue.trim()) {
+      throw new HttpError(400, 'Query parameter "resolvedAfter" cannot be empty.')
+    }
+
+    resolvedAfter = new Date(resolvedAfterValue)
+    if (Number.isNaN(resolvedAfter.getTime())) {
+      throw new HttpError(400, 'Query parameter "resolvedAfter" must be a valid date and time.')
+    }
+  }
+  const statuses = selectedStatuses?.map((selectedStatus) => {
+    if (selectedStatus === 'All') {
+      throw new HttpError(400, 'The "All" status cannot be combined with other statuses.')
+    }
+    return exceptionStatusToPrisma[selectedStatus]
+  })
   const workflow = selectedWorkflow === 'All' ? undefined : selectedWorkflow
   const severity = selectedSeverity === 'All' ? undefined : selectedSeverity
   const assignment = selectedAssignment === 'All' ? undefined : selectedAssignment
@@ -50,7 +67,7 @@ exceptionsRouter.get('/', async (request, response) => {
   // The database handles search, status, severity, workflow, and assignment filtering.
   const where = {
     workspaceId,
-    ...(status ? { status: exceptionStatusToPrisma[status] } : {}),
+    ...(statuses ? { status: { in: statuses } } : {}),
     ...(workflow ? { workflow: { is: { publicId: workflow } } } : {}),
     ...(severity ? { severity } : {}),
     ...(assignment === 'Assigned'
@@ -58,6 +75,7 @@ exceptionsRouter.get('/', async (request, response) => {
       : assignment === 'Unassigned'
         ? { assignedReviewer: null }
         : {}),
+    ...(resolvedAfter ? { resolvedAt: { gte: resolvedAfter } } : {}),
     ...(query.search
       ? {
           OR: [

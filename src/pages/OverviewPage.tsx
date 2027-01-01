@@ -34,7 +34,7 @@ export function OverviewPage() {
 
       <div className="overview-prototype-note" role="note">
         <span className="overview-prototype-note__mark" aria-hidden="true">i</span>
-        <p><strong>Mock data prototype</strong><span>Not connected to live workflows. Overview totals are sample aggregates; detail pages show sample records.</span></p>
+        <p><strong>Mock data prototype</strong><span>Not connected to live workflows. Overview totals are sample aggregates; workflow, execution, and exception details come from the development database.</span></p>
       </div>
 
       <section className="overview-metrics" aria-label={`Key metrics for ${data.label}`}>

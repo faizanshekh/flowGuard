@@ -1,9 +1,12 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { ArrowDown, ArrowUp, ArrowUpDown, CircleCheck, CircleX, Eye, Search, TriangleAlert } from 'lucide-react'
 import { Link } from 'react-router'
 import { Badge, Button, Card, EmptyState, Input, PageHeader, Select } from '../components/ui'
-import { executionRecords, executionWorkflows } from '../data/executions'
-import type { ExecutionRecord, ExecutionSortField, ExecutionStatus, SortDirection } from '../types/executions'
+import { ApiDataState } from '../components/ui/ApiDataState'
+import { getExecutions, getWorkflows } from '../api/client'
+import { useApiData } from '../hooks/useApiData'
+import type { ApiWorkflow } from '../api/types'
+import type { ExecutionSortField, ExecutionStatus, SortDirection } from '../types/executions'
 
 const statusVariant = { Successful: 'success', Failed: 'error', 'Needs review': 'warning', Running: 'info' } as const
 const statusOptions = ['All', 'Successful', 'Failed', 'Needs review', 'Running'].map((status) => ({ value: status, label: status === 'All' ? 'All statuses' : status }))
@@ -19,11 +22,6 @@ function formatStartedAt(value: string) {
   return new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date(value))
 }
 
-function compareExecutions(a: ExecutionRecord, b: ExecutionRecord, field: ExecutionSortField) {
-  if (field === 'startedAt') return new Date(a.startedAt).getTime() - new Date(b.startedAt).getTime()
-  return (a.durationMs ?? Number.POSITIVE_INFINITY) - (b.durationMs ?? Number.POSITIVE_INFINITY)
-}
-
 export function ExecutionHistoryPage() {
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState<'All' | ExecutionStatus>('All')
@@ -33,21 +31,38 @@ export function ExecutionHistoryPage() {
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
 
-  const filtered = useMemo(() => {
-    const query = search.trim().toLocaleLowerCase()
-    const matching = executionRecords.filter((record) => {
-      const matchesSearch = query === '' || record.id.toLocaleLowerCase().includes(query) || record.workflowName.toLocaleLowerCase().includes(query)
-      return matchesSearch && (status === 'All' || record.status === status) && (workflow === 'All' || record.workflowId === workflow)
-    })
-    return matching.sort((a, b) => compareExecutions(a, b, sortField) * (sortDirection === 'ascending' ? 1 : -1))
-  }, [search, sortDirection, sortField, status, workflow])
-
-  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize))
-  const currentPage = Math.min(page, pageCount)
-  const visible = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize)
-  const successful = executionRecords.filter((record) => record.status === 'Successful').length
-  const failed = executionRecords.filter((record) => record.status === 'Failed').length
-  const needsReview = executionRecords.filter((record) => record.status === 'Needs review').length
+  const loadPage = useCallback(async (signal: AbortSignal) => {
+    const [pageData, workflows, allExecutions, successful, failed, needsReview] = await Promise.all([
+      getExecutions({
+        search,
+        status: status === 'All' ? undefined : status,
+        workflow: workflow === 'All' ? undefined : workflow,
+        sortBy: sortField,
+        sortOrder: sortDirection === 'ascending' ? 'asc' : 'desc',
+        page,
+        pageSize,
+      }, signal),
+      getWorkflows({ pageSize: 100 }, signal),
+      getExecutions({ pageSize: 1 }, signal),
+      getExecutions({ status: 'Successful', pageSize: 1 }, signal),
+      getExecutions({ status: 'Failed', pageSize: 1 }, signal),
+      getExecutions({ status: 'Needs review', pageSize: 1 }, signal),
+    ])
+    return {
+      pageData,
+      workflows: workflows.data,
+      summary: {
+        total: allExecutions.pagination.total,
+        successful: successful.pagination.total,
+        failed: failed.pagination.total,
+        needsReview: needsReview.pagination.total,
+      },
+    }
+  }, [page, pageSize, search, sortDirection, sortField, status, workflow])
+  const request = useApiData(loadPage)
+  const result = request.status === 'success' ? request.data : null
+  const visible = result?.pageData.data ?? []
+  const pagination = result?.pageData.pagination
 
   const updateSearch = (value: string) => { setSearch(value); setPage(1) }
   const updateStatus = (value: string) => { setStatus(value as 'All' | ExecutionStatus); setPage(1) }
@@ -61,23 +76,23 @@ export function ExecutionHistoryPage() {
 
   return <section className="execution-page">
     <PageHeader title="Executions" description="Review how your AI workflows have handled recent tasks." breadcrumbs={[{ label: 'Workspace', href: '/' }, { label: 'Executions' }]} />
-    <p className="execution-sample-note">Sample execution records · No workflows are running from this page.</p>
-
-    <section className="execution-summary" aria-label="Execution summary">
-      <SummaryCard label="Total executions" value={executionRecords.length} detail="In the sample history" icon={<Search size={17} />} tone="brand" />
-      <SummaryCard label="Successful" value={successful} detail="Finished without an issue" icon={<CircleCheck size={17} />} tone="success" />
-      <SummaryCard label="Failed" value={failed} detail="Stopped before completion" icon={<CircleX size={17} />} tone="error" />
-      <SummaryCard label="Needs review" value={needsReview} detail="Created a related exception" icon={<TriangleAlert size={17} />} tone="warning" />
-    </section>
+    <p className="execution-sample-note">Read-only backend records · No workflows are running from this page.</p>
 
     <div className="execution-filters">
       <Input label="Search executions" placeholder="Search workflow or execution ID" value={search} onChange={(event) => updateSearch(event.target.value)} />
       <Select label="Status" options={statusOptions} value={status} onChange={(event) => updateStatus(event.target.value)} />
-      <Select label="Workflow" options={[{ value: 'All', label: 'All workflows' }, ...executionWorkflows]} value={workflow} onChange={(event) => updateWorkflow(event.target.value)} />
+      <Select label="Workflow" options={[{ value: 'All', label: 'All workflows' }, ...(result?.workflows ?? []).map((item: ApiWorkflow) => ({ value: item.id, label: item.name }))]} value={workflow} onChange={(event) => updateWorkflow(event.target.value)} />
       {(search || status !== 'All' || workflow !== 'All') && <Button variant="ghost" onClick={clearFilters}>Clear filters</Button>}
     </div>
 
-    {visible.length ? <>
+    {result && <section className="execution-summary" aria-label="Execution summary">
+      <SummaryCard label="Total executions" value={result.summary.total} detail="Across the development workspace" icon={<Search size={17} />} tone="brand" />
+      <SummaryCard label="Successful" value={result.summary.successful} detail="Finished without an issue" icon={<CircleCheck size={17} />} tone="success" />
+      <SummaryCard label="Failed" value={result.summary.failed} detail="Stopped before completion" icon={<CircleX size={17} />} tone="error" />
+      <SummaryCard label="Needs review" value={result.summary.needsReview} detail="Created a related exception" icon={<TriangleAlert size={17} />} tone="warning" />
+    </section>}
+
+    {request.status !== 'success' ? <ApiDataState state={request} loadingLabel="Loading executions from the backend…" /> : visible.length ? <>
       <div className="execution-table-wrap rounded-fg-lg border border-fg-border bg-white shadow-fg-sm">
         <table className="execution-table">
           <caption className="execution-sr-only">Workflow executions matching the selected search and filters</caption>
@@ -106,7 +121,7 @@ export function ExecutionHistoryPage() {
         {record.relatedExceptionId && <Link className="execution-exception-link" to={`/exceptions/${record.relatedExceptionId}`}>Exception {record.relatedExceptionId}</Link>}
         <Link className="execution-mobile-card__action" to={`/executions/${record.id}`}>View execution <Eye size={14} /></Link>
       </article>)}</div>
-      <Pagination page={currentPage} pageSize={pageSize} total={filtered.length} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1) }} />
+      <Pagination page={pagination?.page ?? page} pageSize={pageSize} total={pagination?.total ?? 0} totalPages={pagination?.totalPages ?? 1} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1) }} />
     </> : <div className="min-w-0 overflow-hidden rounded-fg-lg border border-fg-border bg-white shadow-fg-sm"><EmptyState icon={<Search size={20} />} title="No executions found" description="Try a different search or clear your filters." action={<Button variant="outline" size="sm" onClick={clearFilters}>Clear filters</Button>} /></div>}
   </section>
 }
@@ -123,8 +138,8 @@ function SortButton({ field, active, direction, onSort }: { field: ExecutionSort
   return <button className="execution-sort" type="button" onClick={() => onSort(field)} aria-label={`Sort by ${sortLabels[field]}${active ? `, currently ${direction}` : ''}`}><span>{sortLabels[field]}</span><Icon size={13} aria-hidden="true" /></button>
 }
 
-function Pagination({ page, pageSize, total, onPageChange, onPageSizeChange }: { page: number; pageSize: number; total: number; onPageChange: (page: number) => void; onPageSizeChange: (size: number) => void }) {
-  const pages = Math.max(1, Math.ceil(total / pageSize))
+function Pagination({ page, pageSize, total, totalPages, onPageChange, onPageSizeChange }: { page: number; pageSize: number; total: number; totalPages: number; onPageChange: (page: number) => void; onPageSizeChange: (size: number) => void }) {
+  const pages = Math.max(1, totalPages)
   const start = total === 0 ? 0 : (page - 1) * pageSize + 1
   const end = Math.min(page * pageSize, total)
   return <div className="exception-pagination">
