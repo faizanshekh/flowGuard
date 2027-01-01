@@ -38,7 +38,7 @@ export function AnalyticsPage() {
       {range === 'all'
         ? `All time includes the ${data.totalExecutions} executions and ${data.exceptionCount} exceptions currently in this sample. It is not production history.`
         : `This sample has records going back about ${data.dataCoverageDays} ${data.dataCoverageDays === 1 ? 'day' : 'days'}. Wider date ranges include only records available in the sample; no missing history is estimated.`}
-      {' '}Review decisions are stored for this browser session only.
+      {' '}This screen still uses sample analytics and only reflects review decisions made during the current app session.
     </p>
 
     <section className="grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6" aria-label={`Key metrics for ${periodLabel}`}>

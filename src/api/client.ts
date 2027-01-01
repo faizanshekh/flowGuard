@@ -4,8 +4,11 @@ import type {
   ApiExecutionDetail,
   ApiExecutionSummary,
   ApiPage,
+  ApiReviewDecision,
   ApiWorkflow,
   ListQuery,
+  SaveExceptionReviewInput,
+  SaveExceptionReviewResponse,
 } from './types'
 import type { ExceptionRecord } from '../types/exceptions'
 import type { ExecutionRecord } from '../types/executions'
@@ -144,10 +147,17 @@ function parseException(value: unknown): ApiException {
   }
 }
 
-async function readJson(url: string, signal?: AbortSignal): Promise<unknown> {
+async function readJson(url: string, signal?: AbortSignal, options: RequestInit = {}): Promise<unknown> {
   let response: Response
   try {
-    response = await fetch(url, { signal, headers: { Accept: 'application/json' } })
+    response = await fetch(url, {
+      ...options,
+      signal,
+      headers: {
+        Accept: 'application/json',
+        ...(options.body === undefined ? {} : { 'Content-Type': 'application/json' }),
+      },
+    })
   } catch (error) {
     // A page change can cancel a request; that is not a backend connection error.
     if (error instanceof DOMException && error.name === 'AbortError') throw error
@@ -203,6 +213,17 @@ function parseDetail<T>(body: unknown, parseItem: (item: unknown) => T): T {
     throw new ApiRequestError('The FlowGuard API returned an invalid detail response.', 502)
   }
   return parseItem(body.data)
+}
+
+function parseReviewDecision(value: unknown): ApiReviewDecision {
+  if (!isRecord(value)) throw new Error('The API returned an invalid review decision.')
+  return {
+    decision: oneOf(value.decision, ['Approved', 'Rejected'] as const, 'review decision'),
+    correctedResponse: requiredString(value.correctedResponse, 'correctedResponse'),
+    reviewerNotes: requiredString(value.reviewerNotes, 'reviewerNotes'),
+    reviewerName: requiredString(value.reviewerName, 'reviewerName'),
+    reviewedAt: requiredString(value.reviewedAt, 'reviewedAt'),
+  }
 }
 
 function buildUrl(path: string, query?: ListQuery): string {
@@ -303,16 +324,35 @@ export async function getException(id: string, signal?: AbortSignal): Promise<Ap
         summary: requiredString(value.execution.summary, 'summary'),
         steps: value.execution.steps.map(parseExecutionStep),
       },
-      reviewDecision:
-        reviewDecision === null
-          ? null
-          : {
-              decision: oneOf(reviewDecision.decision, ['Approved', 'Rejected'] as const, 'review decision'),
-              correctedResponse: requiredString(reviewDecision.correctedResponse, 'correctedResponse'),
-              reviewerNotes: requiredString(reviewDecision.reviewerNotes, 'reviewerNotes'),
-              reviewerName: requiredString(reviewDecision.reviewerName, 'reviewerName'),
-              reviewedAt: requiredString(reviewDecision.reviewedAt, 'reviewedAt'),
-            },
+      reviewDecision: reviewDecision === null ? null : parseReviewDecision(reviewDecision),
+    }
+  })
+}
+
+export async function saveExceptionReview(
+  id: string,
+  input: SaveExceptionReviewInput,
+  signal?: AbortSignal,
+): Promise<SaveExceptionReviewResponse> {
+  const body = await readJson(
+    `${apiBaseUrl}/exceptions/${encodeURIComponent(id)}/review`,
+    signal,
+    { method: 'PUT', body: JSON.stringify(input) },
+  )
+
+  return parseDetail(body, (value) => {
+    if (!isRecord(value) || !isRecord(value.exception)) {
+      throw new ApiRequestError('The API returned an invalid saved review.', 502)
+    }
+
+    return {
+      exception: {
+        id: requiredString(value.exception.id, 'exception id'),
+        status: oneOf(value.exception.status, exceptionStatuses, 'exception status'),
+        assignedReviewer: nullableString(value.exception.assignedReviewer, 'assignedReviewer'),
+        resolvedAt: nullableString(value.exception.resolvedAt, 'resolvedAt'),
+      },
+      reviewDecision: parseReviewDecision(value.reviewDecision),
     }
   })
 }

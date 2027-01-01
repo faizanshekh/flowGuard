@@ -1,9 +1,9 @@
 import { useCallback, useState } from 'react'
-import { ArrowLeft, Check, Clock3, FileText, Workflow, X } from 'lucide-react'
+import { ArrowLeft, Check, FileText, Workflow, X } from 'lucide-react'
 import { Link, useParams } from 'react-router'
 import { Badge, Button, Card, EmptyState, PageHeader, Textarea } from '../components/ui'
 import { ApiDataState } from '../components/ui/ApiDataState'
-import { getException } from '../api/client'
+import { getException, saveExceptionReview } from '../api/client'
 import { useReviews } from '../context/useReviews'
 import { useSettings } from '../context/useSettings'
 import { useApiData } from '../hooks/useApiData'
@@ -19,14 +19,12 @@ export function ExceptionDetailsPage() {
   const { exceptionId } = useParams<{ exceptionId: string }>()
   const loadException = useCallback((signal: AbortSignal) => getException(exceptionId ?? '', signal), [exceptionId])
   const request = useApiData(loadException)
-  const { reviews, saveReview } = useReviews()
+  const { saveReview } = useReviews()
   const response = request.status === 'success' ? request.data : null
   const record = response ? toExceptionRecord(response) : null
-  const sessionReview = exceptionId ? reviews[exceptionId] : undefined
   const storedReview = response?.reviewDecision
     ? { exceptionId: response.id, ...response.reviewDecision }
     : undefined
-  const review = sessionReview ?? storedReview
 
   if (request.status === 'loading' || request.status === 'error' && request.httpStatus !== 404) return <section className="exception-detail-page">
     <PageHeader title={exceptionId ?? 'Exception'} breadcrumbs={[{ label: 'Workspace', href: '/' }, { label: 'Exceptions', href: '/exceptions' }, { label: exceptionId ?? 'Details' }]} />
@@ -38,7 +36,7 @@ export function ExceptionDetailsPage() {
     <div className="min-w-0 overflow-hidden rounded-fg-lg border border-fg-border bg-white shadow-fg-sm"><EmptyState icon={<FileText size={20} />} title="We couldn't find that exception" description={`No exception with ID ${exceptionId ?? 'unknown'} exists in the development workspace.`} action={<Link className="inline-flex min-h-8 items-center justify-center gap-2 rounded-fg-md border border-fg-border-strong bg-white px-2.5 text-xs font-semibold text-fg-primary hover:bg-fg-surface-muted" to="/exceptions"><ArrowLeft size={14} /> Back to Exceptions</Link>} /></div>
   </section>
 
-  return <ReviewWorkspace key={record.id} record={record} review={review} isStoredReview={!sessionReview && Boolean(storedReview)} saveReview={saveReview} />
+  return <ReviewWorkspace key={record.id} record={record} initialReview={storedReview} saveReview={saveReview} />
 }
 
 function toExceptionRecord(response: ApiExceptionDetail): ExceptionRecord {
@@ -60,15 +58,20 @@ function toExceptionRecord(response: ApiExceptionDetail): ExceptionRecord {
   }
 }
 
-function ReviewWorkspace({ record, review, isStoredReview, saveReview }: { record: ExceptionRecord; review: ExceptionReviewResult | undefined; isStoredReview: boolean; saveReview: (result: ExceptionReviewResult) => boolean }) {
+function ReviewWorkspace({ record, initialReview, saveReview }: { record: ExceptionRecord; initialReview: ExceptionReviewResult | undefined; saveReview: (result: ExceptionReviewResult) => boolean }) {
   const { settings } = useSettings()
   const [correctedResponse, setCorrectedResponse] = useState(record.aiResponse)
   const [reviewerNotes, setReviewerNotes] = useState('')
   const [error, setError] = useState('')
   const [notesError, setNotesError] = useState('')
+  const [saveError, setSaveError] = useState('')
+  const [isSaving, setIsSaving] = useState(false)
+  const [isStoredReview, setIsStoredReview] = useState(Boolean(initialReview))
+  const [savedReview, setSavedReview] = useState(initialReview)
+  const [updatedRecord, setUpdatedRecord] = useState(record)
 
-  const completeReview = (decision: ExceptionReviewResult['decision']) => {
-    if (review) return
+  const completeReview = async (decision: ExceptionReviewResult['decision']) => {
+    if (savedReview || isSaving) return
     if (decision === 'Approved' && correctedResponse.trim() === '') {
       setError('Add the response you want to approve before continuing.')
       return
@@ -77,21 +80,39 @@ function ReviewWorkspace({ record, review, isStoredReview, saveReview }: { recor
       setNotesError('Add a reviewer note before saving this decision. You can change this requirement in Settings.')
       return
     }
-    if (decision === 'Rejected' && !window.confirm('Reject this AI response? This records your decision for this browser session only.')) return
+    if (decision === 'Rejected' && !window.confirm('Reject this AI response? This saves the decision to the development database. It will not contact the customer or perform a business action.')) return
 
-    const result: ExceptionReviewResult = {
-      exceptionId: record.id,
-      decision,
-      correctedResponse: correctedResponse.trim(),
-      reviewerNotes: reviewerNotes.trim(),
-      reviewerName,
-      reviewedAt: new Date().toISOString(),
+    setIsSaving(true)
+    setSaveError('')
+    try {
+      const response = await saveExceptionReview(record.id, {
+        decision,
+        correctedResponse: correctedResponse.trim(),
+        reviewerNotes: reviewerNotes.trim(),
+        reviewerName,
+      })
+      const result: ExceptionReviewResult = {
+        exceptionId: record.id,
+        ...response.reviewDecision,
+      }
+      setSavedReview(result)
+      setIsStoredReview(true)
+      setUpdatedRecord((current) => ({
+        ...current,
+        status: response.exception.status,
+        assignedReviewer: response.exception.assignedReviewer,
+        resolvedAt: response.exception.resolvedAt,
+      }))
+      saveReview(result)
+    } catch (saveError) {
+      setSaveError(saveError instanceof Error ? saveError.message : 'Could not save this review. Please try again.')
+    } finally {
+      setIsSaving(false)
     }
-    saveReview(result)
   }
 
-  const displayedStatus = review ? (review.decision === 'Approved' ? 'Resolved' : 'Rejected') : record.status
-  const alreadyClosed = !review && (record.status === 'Resolved' || record.status === 'Rejected')
+  const displayedStatus = updatedRecord.status
+  const alreadyClosed = !savedReview && (updatedRecord.status === 'Resolved' || updatedRecord.status === 'Rejected')
 
   return <section className="exception-detail-page review-workspace">
     <PageHeader
@@ -124,37 +145,39 @@ function ReviewWorkspace({ record, review, isStoredReview, saveReview }: { recor
         <Card title="Corrected response" description="Edit the response you want to approve. Your changes will not replace the original AI response.">
           <Textarea
             label="Response to review"
-            helperText="This prototype records your review only. It does not send a message to the customer or carry out an action such as a refund."
+            helperText="Saving stores this response with the review decision. It does not send a customer message or carry out an action such as a refund."
             rows={5}
-            value={review?.correctedResponse ?? correctedResponse}
-            onChange={(event) => { setCorrectedResponse(event.target.value); setError('') }}
-            disabled={Boolean(review)}
+            value={savedReview?.correctedResponse ?? correctedResponse}
+            onChange={(event) => { setCorrectedResponse(event.target.value); setError(''); setSaveError('') }}
+            disabled={Boolean(savedReview) || isSaving}
             error={error || undefined}
           />
         </Card>
         <Card title="Reviewer notes" description={settings.review.requireReviewerNotes ? 'A note is required before this decision can be saved.' : 'Notes are encouraged but optional.'}>
-          <Textarea label="Notes" rows={3} placeholder="Add a short note about what you checked" value={review?.reviewerNotes ?? reviewerNotes} onChange={(event) => { setReviewerNotes(event.target.value); setNotesError('') }} disabled={Boolean(review)} error={notesError || undefined} />
+          <Textarea label="Notes" rows={3} placeholder="Add a short note about what you checked" value={savedReview?.reviewerNotes ?? reviewerNotes} onChange={(event) => { setReviewerNotes(event.target.value); setNotesError(''); setSaveError('') }} disabled={Boolean(savedReview) || isSaving} error={notesError || undefined} />
         </Card>
       </div>
 
       <aside className="review-workspace__side">
-        <Card title={review || alreadyClosed ? 'Review result' : 'Your decision'} description={review ? isStoredReview ? 'This review decision is stored in the database and is read-only here.' : 'This decision is recorded in the current session.' : alreadyClosed ? 'This exception was already closed in the database.' : 'Choose what should happen to this response.'}>
-          {review ? <div className="review-result" role="status">
-            <Badge variant={review.decision === 'Approved' ? 'success' : 'neutral'}>{review.decision === 'Approved' ? 'Approved · Resolved' : 'Rejected'}</Badge>
-            <p><strong>Reviewed by</strong>{review.reviewerName}</p>
-            <p><strong>Review time</strong><time dateTime={review.reviewedAt}>{new Date(review.reviewedAt).toLocaleString()}</time></p>
-            {review.decision === 'Approved' && <div><strong>Approved response</strong><p>{review.correctedResponse}</p></div>}
-            {review.reviewerNotes && <div><strong>{review.decision === 'Rejected' ? 'Reason' : 'Reviewer notes'}</strong><p>{review.reviewerNotes}</p></div>}
-            <p className="review-result__note">{isStoredReview ? 'This decision is read-only in the current API. No customer message or business action was sent.' : 'This records a human review decision only. No customer message or business action was sent.'}</p>
+        <Card title={savedReview || alreadyClosed ? 'Review result' : 'Your decision'} description={savedReview ? isStoredReview ? 'This review decision is stored in the database and is read-only here.' : 'This decision is recorded in the current session.' : alreadyClosed ? 'This exception was already closed in the database.' : 'Choose what should happen to this response.'}>
+          {savedReview ? <div className="review-result" role="status">
+            <Badge variant={savedReview.decision === 'Approved' ? 'success' : 'neutral'}>{savedReview.decision === 'Approved' ? 'Approved · Resolved' : 'Rejected'}</Badge>
+            <p><strong>Reviewed by</strong>{savedReview.reviewerName}</p>
+            <p><strong>Review time</strong><time dateTime={savedReview.reviewedAt}>{new Date(savedReview.reviewedAt).toLocaleString()}</time></p>
+            {savedReview.decision === 'Approved' && <div><strong>Approved response</strong><p>{savedReview.correctedResponse}</p></div>}
+            {savedReview.reviewerNotes && <div><strong>{savedReview.decision === 'Rejected' ? 'Reason' : 'Reviewer notes'}</strong><p>{savedReview.reviewerNotes}</p></div>}
+            <p className="review-result__note">This decision is saved on the exception. Reviewer identity is not verified because this app has no sign-in. No customer message or business action was sent.</p>
           </div> : alreadyClosed ? <div className="review-result" role="status"><Badge variant={statusVariant[record.status]}>{record.status}</Badge><p>This exception was already marked {record.status.toLowerCase()} in the database. It cannot be reviewed again.</p></div> : <>
             <p className="review-decision-copy">Check the message and response, then choose whether to approve or reject it.</p>
+            {isSaving && <p className="m-0 text-xs text-fg-muted" role="status">Saving review decision…</p>}
+            {saveError && <p className="m-0 text-xs text-fg-error" role="alert">{saveError}</p>}
             <div className="review-actions">
-              <Button leadingIcon={<Check size={16} />} onClick={() => completeReview('Approved')}>Approve response</Button>
-              <Button variant="destructive" leadingIcon={<X size={16} />} onClick={() => completeReview('Rejected')}>Reject response</Button>
+              <Button disabled={isSaving} leadingIcon={<Check size={16} />} onClick={() => completeReview('Approved')}>Approve response</Button>
+              <Button disabled={isSaving} variant="destructive" leadingIcon={<X size={16} />} onClick={() => completeReview('Rejected')}>Reject response</Button>
             </div>
           </>}
         </Card>
-        {!review && <p className="review-workspace__session-note"><Clock3 size={14} />Review decisions are saved for this browser session and reset when the page is refreshed. They are not sent to the database.</p>}
+        {!savedReview && !alreadyClosed && <p className="review-workspace__session-note">The reviewer name shown after saving is Taylor Morgan. This prototype does not verify reviewer identity.</p>}
       </aside>
     </div>
   </section>

@@ -55,19 +55,33 @@ export interface ApiExecutionDetail extends ApiExecutionSummary {
 
 export interface ApiException extends ExceptionRecord {}
 
+export interface ApiReviewDecision {
+  decision: 'Approved' | 'Rejected'
+  correctedResponse: string
+  reviewerNotes: string
+  reviewerName: string
+  reviewedAt: string
+}
+
 export interface ApiExceptionDetail extends ApiException {
   workflow: ApiWorkflow
   execution: ApiExecutionSummary & {
     workflowId: string
     steps: ExecutionStep[]
   }
-  reviewDecision: {
-    decision: 'Approved' | 'Rejected'
-    correctedResponse: string
-    reviewerNotes: string
-    reviewerName: string
-    reviewedAt: string
-  } | null
+  reviewDecision: ApiReviewDecision | null
+}
+
+export interface SaveExceptionReviewInput {
+  decision: ApiReviewDecision['decision']
+  correctedResponse: string
+  reviewerNotes: string
+  reviewerName: string
+}
+
+export interface SaveExceptionReviewResponse {
+  exception: Pick<ApiException, 'id' | 'status' | 'assignedReviewer' | 'resolvedAt'>
+  reviewDecision: ApiReviewDecision
 }
 
 export interface ListQuery {

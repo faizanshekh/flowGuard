@@ -11,6 +11,15 @@ export const errorHandler: ErrorRequestHandler = (error, _request, response, _ne
     return
   }
 
+  // Malformed JSON is a client input error, not an unexpected server failure.
+  if (error instanceof SyntaxError && 'status' in error && error.status === 400) {
+    response.status(400).json({
+      status: 'error',
+      message: 'Request body must be valid JSON.',
+    })
+    return
+  }
+
   // Unexpected problems should be logged for developers but not expose private details.
   console.error(error)
   response.status(500).json({

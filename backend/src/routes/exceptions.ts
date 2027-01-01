@@ -3,6 +3,7 @@ import {
   ExceptionStatus as PrismaExceptionStatus,
   ExecutionStatus as PrismaExecutionStatus,
   ExecutionStepStatus as PrismaExecutionStepStatus,
+  ReviewDecisionType as PrismaReviewDecisionType,
 } from '../generated/prisma/enums.js'
 import type { Prisma } from '../generated/prisma/client.js'
 import { HttpError } from '../middleware/httpError.js'
@@ -11,11 +12,67 @@ import { getPagination, parseListQuery, parseOptionalFilter, parseOptionalFilter
 
 const exceptionStatuses = ['All', 'Open', 'In Review', 'Resolved', 'Rejected'] as const
 const exceptionSeverities = ['All', 'Critical', 'High', 'Medium', 'Low'] as const
+const reviewDecisions = ['Approved', 'Rejected'] as const
 const exceptionStatusToPrisma = {
   Open: PrismaExceptionStatus.Open,
   'In Review': PrismaExceptionStatus.InReview,
   Resolved: PrismaExceptionStatus.Resolved,
   Rejected: PrismaExceptionStatus.Rejected,
+}
+
+interface ReviewInput {
+  decision: (typeof reviewDecisions)[number]
+  correctedResponse: string
+  reviewerNotes: string
+  reviewerName: string
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function readReviewText(value: unknown, field: string): string {
+  if (typeof value !== 'string') {
+    throw new HttpError(400, `"${field}" must be text.`)
+  }
+  return value.trim()
+}
+
+function parseReviewInput(value: unknown): ReviewInput {
+  if (!isRecord(value)) {
+    throw new HttpError(400, 'The request body must contain review details.')
+  }
+
+  const allowedFields = new Set(['decision', 'correctedResponse', 'reviewerNotes', 'reviewerName'])
+  const unexpectedField = Object.keys(value).find((field) => !allowedFields.has(field))
+  if (unexpectedField) {
+    throw new HttpError(400, `Unknown review field "${unexpectedField}".`)
+  }
+
+  if (typeof value.decision !== 'string' || !reviewDecisions.includes(value.decision as ReviewInput['decision'])) {
+    throw new HttpError(400, 'Decision must be "Approved" or "Rejected".')
+  }
+
+  const correctedResponse = readReviewText(value.correctedResponse, 'correctedResponse')
+  const reviewerNotes = readReviewText(value.reviewerNotes, 'reviewerNotes')
+  const reviewerName = readReviewText(value.reviewerName, 'reviewerName')
+
+  if (value.decision === 'Approved' && correctedResponse.length === 0) {
+    throw new HttpError(400, 'An approved review must include a corrected response.')
+  }
+  if (reviewerName.length === 0) {
+    throw new HttpError(400, 'Reviewer name cannot be empty.')
+  }
+  if (reviewerName.length > 160) {
+    throw new HttpError(400, 'Reviewer name must be 160 characters or fewer.')
+  }
+
+  return {
+    decision: value.decision as ReviewInput['decision'],
+    correctedResponse,
+    reviewerNotes,
+    reviewerName,
+  }
 }
 
 function toPublicStatus(status: string) {
@@ -25,6 +82,88 @@ function toPublicStatus(status: string) {
 }
 
 export const exceptionsRouter = Router()
+
+exceptionsRouter.put('/:id/review', async (request, response) => {
+  const input = parseReviewInput(request.body)
+  const prisma = getPrismaClient()
+  const workspaceId = await getDevelopmentWorkspaceId()
+  const reviewedAt = new Date()
+
+  const savedReview = await prisma.$transaction(async (transaction) => {
+    const exception = await transaction.exception.findUnique({
+      where: {
+        workspaceId_publicId: {
+          workspaceId,
+          publicId: request.params.id,
+        },
+      },
+      include: { reviewDecision: true },
+    })
+
+    if (!exception) {
+      throw new HttpError(404, 'Exception not found.')
+    }
+
+    const canReview = exception.status === PrismaExceptionStatus.Open
+      || exception.status === PrismaExceptionStatus.InReview
+    if (!exception.reviewDecision && !canReview) {
+      throw new HttpError(409, 'This exception is already closed and has no saved review to update.')
+    }
+
+    const decision = input.decision === 'Approved'
+      ? PrismaReviewDecisionType.Approved
+      : PrismaReviewDecisionType.Rejected
+    const reviewDecision = await transaction.reviewDecision.upsert({
+      where: { exceptionId: exception.id },
+      create: {
+        exceptionId: exception.id,
+        decision,
+        correctedResponse: input.correctedResponse,
+        reviewerNotes: input.reviewerNotes,
+        reviewerName: input.reviewerName,
+        reviewedAt,
+      },
+      update: {
+        decision,
+        correctedResponse: input.correctedResponse,
+        reviewerNotes: input.reviewerNotes,
+        reviewerName: input.reviewerName,
+        reviewedAt,
+      },
+    })
+
+    const updatedException = await transaction.exception.update({
+      where: { id: exception.id },
+      data: {
+        status: input.decision === 'Approved'
+          ? PrismaExceptionStatus.Resolved
+          : PrismaExceptionStatus.Rejected,
+        assignedReviewer: input.reviewerName,
+        resolvedAt: reviewedAt,
+      },
+    })
+
+    return { exception: updatedException, reviewDecision }
+  })
+
+  response.json({
+    data: {
+      exception: {
+        id: savedReview.exception.publicId,
+        status: toPublicStatus(savedReview.exception.status),
+        assignedReviewer: savedReview.exception.assignedReviewer,
+        resolvedAt: savedReview.exception.resolvedAt,
+      },
+      reviewDecision: {
+        decision: savedReview.reviewDecision.decision,
+        correctedResponse: savedReview.reviewDecision.correctedResponse,
+        reviewerNotes: savedReview.reviewDecision.reviewerNotes,
+        reviewerName: savedReview.reviewDecision.reviewerName,
+        reviewedAt: savedReview.reviewDecision.reviewedAt,
+      },
+    },
+  })
+})
 
 exceptionsRouter.get('/', async (request, response) => {
   const query = parseListQuery(

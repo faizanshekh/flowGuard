@@ -65,8 +65,8 @@ These screenshots were captured from the implemented application. The Audit Hist
 ### Exception management
 
 - **Exception Queue:** backend search, severity, status, workflow, and reviewer filters; sorting and pagination.
-- **Exception Review Workspace:** compare the original customer message with the original AI response, edit a separate response, add reviewer notes, and record a session-only approval or rejection.
-- **Review history:** see decisions in the Exception Queue and Audit History during the current app session.
+- **Exception Review Workspace:** compare the original customer message with the original AI response, edit a separate response, add reviewer notes, and save an approval or rejection to PostgreSQL.
+- **Review history:** the Exception Queue shows saved decisions; Audit History shows decisions made during the current app session and is not a complete historical audit trail.
 
 ### Workspace experience
 
@@ -127,7 +127,7 @@ See [Architecture](docs/ARCHITECTURE.md) for the data flow and component respons
 4. Add a short reviewer note and approve or reject the edited response.
 5. Return to the queue and open **Audit History** to see the decision.
 
-The decision is recorded only in the current browser session. It does not contact a customer or process a refund.
+The decision and corrected response are saved to the development database. The current reviewer name is a demo value and is not verified by sign-in. Saving does not contact a customer or process a refund.
 
 ### Investigate an execution
 
@@ -173,9 +173,9 @@ npm run preview
 
 ## Prototype limitations
 
-- Overview, analytics, audit history, global search, and notifications still use sample or browser-session data.
-- Review decisions and settings remain in browser memory; review actions are not written to PostgreSQL.
-- The backend serves read-only workflow, execution, and exception data from the development database. No authentication or live workflow ingestion is implemented.
+- Overview, analytics, global search, and notifications still use sample or browser-session data. Analytics reflects review decisions made during the current app session.
+- Review decisions are stored in PostgreSQL, but settings and Audit History remain session-based. One final decision is stored per exception; this is not a full audit trail.
+- The backend serves workflow, execution, and exception data and accepts review decisions in the development database. No authentication or live workflow ingestion is implemented.
 - No AI model or external workflow runs.
 - Approval does not send a customer message or perform a refund or other transaction.
 - Notifications are shown in the app only; no email, push, or external alert is sent.
@@ -185,7 +185,7 @@ FlowGuard demonstrates a frontend architecture and interaction flow. It is not a
 
 ## Possible future work
 
-Future work could add a backend API and PostgreSQL persistence, authentication and roles, incoming workflow events, a real AI integration, durable audit records, external notifications, automated tests, and production monitoring. Those capabilities are not implemented here.
+Future work could add authentication and roles, incoming workflow events, a real AI integration, a complete audit history, external notifications, automated tests, and production monitoring. Those capabilities are not implemented here.
 
 ## Deployment
 

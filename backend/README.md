@@ -66,7 +66,7 @@ Check `Workspace` for the `flowguard-development` slug and its related `Workflow
 
 `GET /api/v1/health` reports API status and database connectivity separately. It returns HTTP 200 when the database is connected. If `DATABASE_URL` is missing or the database cannot be reached, it returns HTTP 503 and reports the API as healthy with the database status as `not_configured` or `unavailable`.
 
-## Read-only API
+## API
 
 All endpoints use the seeded `flowguard-development` workspace. Route IDs are public IDs such as `RUN-84520` and `EX-2048`; internal database UUIDs are not used as API identifiers.
 
@@ -78,6 +78,7 @@ All endpoints use the seeded `flowguard-development` workspace. Route IDs are pu
 - `GET /api/v1/executions/:id`
 - `GET /api/v1/exceptions`
 - `GET /api/v1/exceptions/:id`
+- `PUT /api/v1/exceptions/:id/review`
 
 List responses use `{ "data": [...], "pagination": { "total", "page", "pageSize", "totalPages" } }`. Defaults are `page=1` and `pageSize=10`; page size must be between 1 and 100. Detail responses use `{ "data": {...} }`.
 
@@ -99,6 +100,26 @@ GET http://localhost:4000/api/v1/exceptions/EX-2048
 
 Invalid query values return HTTP 400, unknown public IDs return HTTP 404, and unexpected errors return a generic HTTP 500 JSON response. List queries, counts, filters, and pagination are performed in PostgreSQL through Prisma.
 
+### Save a review decision
+
+Send the decision using the exception's public ID:
+
+```text
+PUT http://localhost:4000/api/v1/exceptions/EX-2048/review
+Content-Type: application/json
+
+{
+  "decision": "Approved",
+  "correctedResponse": "I will check the refund status and get back to you.",
+  "reviewerNotes": "Checked the order details.",
+  "reviewerName": "Taylor Morgan"
+}
+```
+
+The decision must be `Approved` or `Rejected`. An approval needs a non-empty corrected response; reviewer notes may be empty. The route updates the existing `ReviewDecision` row (one per exception) and the exception status, assigned reviewer, and resolution time in one database transaction. It does not change the original message, original AI response, severity, or execution relationship. Closed exceptions without a saved decision return HTTP 409; unknown exception IDs return HTTP 404; invalid input returns HTTP 400.
+
+The reviewer name comes from the frontend's current demo value. There is no authentication, so the API does not verify who submitted a decision. This single row stores the current final decision; it is not a complete review history or audit trail.
+
 ## Production build
 
 - `npm run build` compiles TypeScript into `dist/`.
@@ -110,4 +131,4 @@ Invalid query values return HTTP 400, unknown public IDs return HTTP 404, and un
 2. In the repository root, copy `.env.example` to `.env` and set `VITE_API_BASE_URL` if the backend uses a different address.
 3. Run `npm run dev` from the repository root and open the Vite URL, normally `http://localhost:5173`.
 
-The backend allows the origin in `FRONTEND_ORIGIN` (default `http://localhost:5173`). The frontend environment file contains only the API URL; never put database credentials in it. Execution and exception pages use the read-only API. Review decisions and settings remain local to the current browser session.
+The backend allows the origin in `FRONTEND_ORIGIN` (default `http://localhost:5173`). The frontend environment file contains only the API URL; never put database credentials in it. Execution and exception pages read from the API; review decisions are saved to the development database. Settings and the Audit History page remain local to the current browser session.
